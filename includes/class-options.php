@@ -105,6 +105,29 @@ class Options {
 			),
 		);
 
+		$fields['log_enabled']        = array(
+			'type'    => 'checkbox',
+			'default' => true,
+			'label'   => __( 'Keep a log of every email sent', 'atheer-smtp' ),
+			'group'   => 'log',
+		);
+		$fields['log_store_body']     = array(
+			'type'    => 'checkbox',
+			'default' => true,
+			'label'   => __( 'Save the content of each email, so it can be previewed and resent', 'atheer-smtp' ),
+			'help'    => __( 'Security keys in links, such as password reset links, are always hidden.', 'atheer-smtp' ),
+			'group'   => 'log',
+		);
+		$fields['log_retention_days'] = array(
+			'type'    => 'number',
+			'default' => 30,
+			'min'     => 0,
+			'max'     => 3650,
+			'label'   => __( 'Delete log entries after (days)', 'atheer-smtp' ),
+			'help'    => __( 'Use 0 to keep them forever.', 'atheer-smtp' ),
+			'group'   => 'log',
+		);
+
 		foreach ( $this->registry->all() as $provider ) {
 			foreach ( $provider->fields() as $key => $field ) {
 				$field['group'] = $provider->slug();
