@@ -1,0 +1,82 @@
+.atheer-smtp .nav-tab-wrapper {
+	margin-bottom: 1em;
+}
+
+.atheer-smtp-mailers {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+	gap: 12px;
+	max-width: 960px;
+}
+
+.atheer-smtp-mailer {
+	display: block;
+	padding: 12px 14px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.atheer-smtp-mailer:has(input:checked) {
+	border-color: #2271b1;
+	box-shadow: 0 0 0 1px #2271b1;
+}
+
+.atheer-smtp-mailer .description {
+	display: block;
+	margin: 4px 0 0 24px;
+}
+
+.atheer-smtp-steps {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 24px;
+	margin: 1.5em 0;
+	padding: 0;
+	list-style: none;
+	counter-reset: atheer-step;
+}
+
+.atheer-smtp-steps li {
+	counter-increment: atheer-step;
+	color: #646970;
+}
+
+.atheer-smtp-steps li::before {
+	content: counter(atheer-step);
+	display: inline-block;
+	width: 24px;
+	height: 24px;
+	margin-right: 8px;
+	border-radius: 50%;
+	background: #dcdcde;
+	color: #1d2327;
+	line-height: 24px;
+	text-align: center;
+}
+
+.atheer-smtp-steps li.is-current {
+	color: #1d2327;
+	font-weight: 600;
+}
+
+.atheer-smtp-steps li.is-current::before {
+	background: #2271b1;
+	color: #fff;
+}
+
+.atheer-smtp-steps li.is-done::before {
+	content: "\2713";
+	background: #00a32a;
+	color: #fff;
+}
+
+.atheer-smtp-log pre {
+	max-height: 360px;
+	overflow: auto;
+	padding: 12px;
+	background: #f6f7f7;
+	border: 1px solid #dcdcde;
+	white-space: pre-wrap;
+}
