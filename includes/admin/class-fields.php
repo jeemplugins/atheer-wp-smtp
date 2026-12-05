@@ -96,6 +96,9 @@ class Fields {
 
 			default:
 				$type = 'email' === $field['type'] ? 'email' : ( 'number' === $field['type'] ? 'number' : 'text' );
+				if ( 'emails' === $field['type'] ) {
+					$type = 'email';
+				}
 				printf(
 					'<input type="%1$s" class="%2$s" id="%3$s" name="%4$s" value="%5$s" placeholder="%6$s"%7$s%8$s>',
 					esc_attr( $type ),
@@ -105,7 +108,7 @@ class Fields {
 					esc_attr( (string) $value ),
 					esc_attr( isset( $field['placeholder'] ) ? $field['placeholder'] : '' ),
 					'number' === $type ? ' min="' . esc_attr( isset( $field['min'] ) ? $field['min'] : 0 ) . '" max="' . esc_attr( isset( $field['max'] ) ? $field['max'] : '' ) . '"' : '',
-					esc_attr( $disabled )
+					esc_attr( $disabled ) . ( 'emails' === $field['type'] ? ' multiple' : '' )
 				);
 		}
 

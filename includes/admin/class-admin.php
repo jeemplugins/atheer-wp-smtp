@@ -7,6 +7,7 @@
 
 namespace Atheer_SMTP\Admin;
 
+use Atheer_SMTP\Alerts;
 use Atheer_SMTP\Logger;
 use Atheer_SMTP\Mailer;
 use Atheer_SMTP\Options;
@@ -57,14 +58,23 @@ class Admin {
 	private $log_page;
 
 	/**
+	 * Failure alerts.
+	 *
+	 * @var Alerts
+	 */
+	private $alerts;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Options  $options  Settings.
 	 * @param Registry $registry Providers.
 	 * @param Mailer   $mailer   Mail routing.
 	 * @param Logger   $logger   Email log.
+	 * @param Alerts   $alerts   Failure alerts.
 	 */
-	public function __construct( Options $options, Registry $registry, Mailer $mailer, Logger $logger ) {
+	public function __construct( Options $options, Registry $registry, Mailer $mailer, Logger $logger, Alerts $alerts ) {
+		$this->alerts   = $alerts;
 		$this->options  = $options;
 		$this->registry = $registry;
 		$this->mailer   = $mailer;
@@ -81,6 +91,7 @@ class Admin {
 		add_action( 'admin_post_atheer_smtp_save', array( $this, 'handle_save' ) );
 		add_action( 'admin_post_atheer_smtp_test', array( $this, 'handle_test' ) );
 		add_action( 'admin_post_atheer_smtp_log', array( $this->log_page, 'handle_action' ) );
+		add_action( 'admin_post_atheer_smtp_test_alert', array( $this, 'handle_test_alert' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
 		add_action( 'admin_notices', array( $this, 'setup_notice' ) );
 		add_action( 'network_admin_notices', array( $this, 'setup_notice' ) );
@@ -408,7 +419,7 @@ class Admin {
 		$settings                    = $this->options->get_all( $scope );
 		$fields                      = $this->options->fields();
 		$fields['mailer']['choices'] = $this->mailer_choices( $scope );
-		$groups                      = array_merge( array( 'general', 'log' ), array_keys( $this->registry->all() ) );
+		$groups                      = array_merge( array( 'general', 'delivery', 'log', 'alerts' ), array_keys( $this->registry->all() ) );
 		if ( Options::SCOPE_NETWORK === $scope ) {
 			$groups[] = 'network';
 		}
@@ -445,13 +456,20 @@ class Admin {
 			echo '</tbody></table></div>';
 		}
 
-		echo '<h2>' . esc_html__( 'Email log', 'atheer-smtp' ) . '</h2><table class="form-table" role="presentation"><tbody>';
-		foreach ( $fields as $key => $field ) {
-			if ( 'log' === $field['group'] ) {
-				$this->fields->row( $key, $field, $settings, $scope );
+		$sections = array(
+			'delivery' => __( 'Backup and retries', 'atheer-smtp' ),
+			'log'      => __( 'Email log', 'atheer-smtp' ),
+			'alerts'   => __( 'Failure alerts and weekly summary', 'atheer-smtp' ),
+		);
+		foreach ( $sections as $group => $title ) {
+			echo '<h2>' . esc_html( $title ) . '</h2><table class="form-table" role="presentation"><tbody>';
+			foreach ( $fields as $key => $field ) {
+				if ( $group === $field['group'] ) {
+					$this->fields->row( $key, $field, $settings, $scope );
+				}
 			}
+			echo '</tbody></table>';
 		}
-		echo '</tbody></table>';
 
 		if ( Options::SCOPE_NETWORK === $scope ) {
 			echo '<h2>' . esc_html__( 'Network', 'atheer-smtp' ) . '</h2><table class="form-table" role="presentation"><tbody>';
@@ -513,6 +531,84 @@ class Admin {
 		}
 
 		$this->test_form( $scope, false );
+
+		echo '<hr><h2>' . esc_html__( 'Test your alerts', 'atheer-smtp' ) . '</h2>';
+		$this->alert_test_result();
+		$channels = $this->alerts->channels( $settings );
+		if ( ! $channels ) {
+			printf(
+				'<p>%1$s <a href="%2$s">%3$s</a></p>',
+				esc_html__( 'No alerts are set up yet.', 'atheer-smtp' ),
+				esc_url( $this->page_url( $scope ) ),
+				esc_html__( 'Set them up in Settings.', 'atheer-smtp' )
+			);
+			return;
+		}
+		echo '<p>' . esc_html(
+			sprintf(
+				/* translators: %s: comma-separated list such as "Email, Slack". */
+				__( 'Sends a test alert to: %s.', 'atheer-smtp' ),
+				implode( ', ', $channels )
+			)
+		) . '</p>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		$this->form_hidden( 'atheer_smtp_test_alert', $scope );
+		submit_button( __( 'Send test alert', 'atheer-smtp' ), 'secondary' );
+		echo '</form>';
+	}
+
+	/**
+	 * Send a test alert to every configured channel.
+	 */
+	public function handle_test_alert() {
+		check_admin_referer( 'atheer_smtp_test_alert' );
+
+		$scope = isset( $_POST['scope'] ) && Options::SCOPE_NETWORK === $_POST['scope'] ? Options::SCOPE_NETWORK : Options::SCOPE_SITE;
+		if ( ! $this->can_edit( $scope ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to send test alerts.', 'atheer-smtp' ), 403 );
+		}
+
+		$results = $this->alerts->send_test( $this->options->get_all( $scope ) );
+		set_transient( 'atheer_smtp_alert_test_' . get_current_user_id(), $results, 10 * MINUTE_IN_SECONDS );
+
+		wp_safe_redirect(
+			$this->page_url(
+				$scope,
+				array(
+					'view'         => 'test',
+					'alert_tested' => 1,
+				)
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Show the result of the last test alert, once.
+	 */
+	private function alert_test_result() {
+		// Read-only flag set by our own redirect.
+		if ( ! isset( $_GET['alert_tested'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return;
+		}
+		$key     = 'atheer_smtp_alert_test_' . get_current_user_id();
+		$results = get_transient( $key );
+		delete_transient( $key );
+		if ( ! is_array( $results ) ) {
+			return;
+		}
+		foreach ( $results as $label => $result ) {
+			if ( true === $result ) {
+				/* translators: %s: channel name such as Slack. */
+				$message = sprintf( __( '%s: test alert sent.', 'atheer-smtp' ), $label );
+				$class   = 'success';
+			} else {
+				/* translators: 1: channel name such as Slack, 2: error message. */
+				$message = sprintf( __( '%1$s: %2$s', 'atheer-smtp' ), $label, $result );
+				$class   = 'error';
+			}
+			printf( '<div class="notice notice-%1$s inline"><p>%2$s</p></div>', esc_attr( $class ), esc_html( $message ) );
+		}
 	}
 
 	/**

@@ -53,6 +53,13 @@ final class Plugin {
 	public $logger;
 
 	/**
+	 * Failure alerts.
+	 *
+	 * @var Alerts
+	 */
+	public $alerts;
+
+	/**
 	 * Get (and on first call, start) the plugin.
 	 *
 	 * @return Plugin
@@ -75,9 +82,12 @@ final class Plugin {
 		$this->mailer->register();
 		$this->logger = new Logger( $this->options );
 		$this->logger->register();
+		( new Retrier( $this->options, $this->logger ) )->register();
+		$this->alerts = new Alerts( $this->options, $this->logger );
+		$this->alerts->register();
 
 		if ( is_admin() ) {
-			( new Admin( $this->options, $this->registry, $this->mailer, $this->logger ) )->register();
+			( new Admin( $this->options, $this->registry, $this->mailer, $this->logger, $this->alerts ) )->register();
 		}
 	}
 }

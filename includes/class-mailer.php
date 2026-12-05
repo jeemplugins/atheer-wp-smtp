@@ -8,6 +8,7 @@
 namespace Atheer_SMTP;
 
 use Atheer_SMTP\Providers\Api_Provider;
+use Atheer_SMTP\Providers\Provider;
 use Atheer_SMTP\Providers\Registry;
 use Atheer_SMTP\Providers\Smtp;
 
@@ -107,8 +108,7 @@ class Mailer {
 		$settings = $this->settings();
 
 		if ( $mailer instanceof PHPMailer_Bridge ) {
-			$mailer->atheer_provider = null;
-			$mailer->atheer_settings = array();
+			$mailer->atheer_reset();
 		}
 
 		$provider = empty( $settings['mailer'] ) ? null : $this->registry->get( $settings['mailer'] );
@@ -120,21 +120,45 @@ class Mailer {
 			$mailer->Sender = $mailer->From; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
 		}
 
-		if ( $provider instanceof Smtp ) {
-			$provider->configure( $mailer, $settings );
-			if ( null !== $this->debug_lines ) {
-				$mailer->SMTPDebug   = 2; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
-				$mailer->Debugoutput = array( $this, 'collect_debug' ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
-			}
-			return;
+		if ( null !== $this->debug_lines ) {
+			$mailer->SMTPDebug   = 2; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
+			$mailer->Debugoutput = array( $this, 'collect_debug' ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
 		}
 
-		if ( $provider instanceof Api_Provider && $mailer instanceof PHPMailer_Bridge ) {
+		if ( $provider instanceof Smtp ) {
+			$provider->configure( $mailer, $settings );
+		} elseif ( $provider instanceof Api_Provider && $mailer instanceof PHPMailer_Bridge ) {
 			// A custom mailer name keeps To and Subject in the MIME headers (PHP mail() would add them itself).
-			$mailer->Mailer          = PHPMailer_Bridge::API_MAILER; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
-			$mailer->atheer_provider = $provider;
-			$mailer->atheer_settings = $settings;
+			$mailer->Mailer = PHPMailer_Bridge::API_MAILER; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
 		}
+
+		if ( $mailer instanceof PHPMailer_Bridge ) {
+			$mailer->atheer_settings  = $settings;
+			$mailer->atheer_providers = array( $provider );
+
+			$backup = $this->backup_provider( $settings );
+			if ( $backup ) {
+				$mailer->atheer_providers[] = $backup;
+			}
+		}
+	}
+
+	/**
+	 * The backup mailer, when one is chosen and fully set up.
+	 *
+	 * @param array $settings Settings.
+	 * @return Provider|null
+	 */
+	public function backup_provider( array $settings ) {
+		$slug = isset( $settings['backup_mailer'] ) ? (string) $settings['backup_mailer'] : '';
+		if ( '' === $slug || $slug === $settings['mailer'] ) {
+			return null;
+		}
+		$backup = $this->registry->get( $slug );
+		if ( ! $backup || $backup->missing_fields( $settings ) ) {
+			return null;
+		}
+		return $backup;
 	}
 
 	/**

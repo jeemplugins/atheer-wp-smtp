@@ -192,19 +192,27 @@ class Logger {
 		$now   = current_time( 'mysql', true );
 		$table = $this->table();
 
+		$mailer = (string) $this->options->get( 'mailer' );
+		if ( $phpmailer instanceof PHPMailer_Bridge && '' !== $phpmailer->atheer_used ) {
+			$mailer = $phpmailer->atheer_used;
+		}
+
 		if ( $this->resending ) {
+			$id = $this->resending;
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom log table; nothing to cache.
 			$wpdb->query(
 				$wpdb->prepare(
-					'UPDATE %i SET status = %s, error = %s, attempts = attempts + 1, updated_at = %s WHERE id = %d', // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnsupportedIdentifierPlaceholder -- %i needs WordPress 6.2, our minimum.
+					'UPDATE %i SET status = %s, error = %s, mailer = %s, attempts = attempts + 1, updated_at = %s WHERE id = %d', // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnsupportedIdentifierPlaceholder -- %i needs WordPress 6.2, our minimum.
 					$table,
 					$status,
 					(string) $error,
+					$mailer,
 					$now,
-					$this->resending
+					$id
 				)
 			);
-			return $this->resending;
+			$this->logged( $id, $status, $error, $mail_data, true );
+			return $id;
 		}
 
 		$entry = $this->prepare_entry( $mail_data );
@@ -221,7 +229,7 @@ class Logger {
 				'created_at'  => $now,
 				'updated_at'  => $now,
 				'status'      => $status,
-				'mailer'      => (string) $this->options->get( 'mailer' ),
+				'mailer'      => $mailer,
 				'from_email'  => $from,
 				'recipients'  => wp_json_encode( $entry['recipients'] ),
 				'subject'     => $entry['subject'],
@@ -234,7 +242,84 @@ class Logger {
 			array( '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d' )
 		);
 
-		return (int) $wpdb->insert_id;
+		$id = (int) $wpdb->insert_id;
+		$this->logged( $id, $status, $error, $mail_data, false );
+		return $id;
+	}
+
+	/**
+	 * Tell other parts (retries, alerts) that an email was logged.
+	 *
+	 * @param int    $id        Entry ID.
+	 * @param string $status    Status.
+	 * @param string $error     Error message.
+	 * @param array  $mail_data wp_mail() arguments.
+	 * @param bool   $is_resend Whether this was a resend of an existing entry.
+	 */
+	private function logged( $id, $status, $error, array $mail_data, $is_resend ) {
+		/**
+		 * Fires after an email is logged.
+		 *
+		 * @param int    $id        Log entry ID.
+		 * @param string $status    sent or failed.
+		 * @param string $error     Error message, empty when sent.
+		 * @param array  $mail_data wp_mail() arguments: to, subject, message, headers, attachments.
+		 * @param bool   $is_resend Whether this was a resend of an existing entry.
+		 */
+		do_action( 'atheer_smtp_logged', (int) $id, $status, (string) $error, $mail_data, (bool) $is_resend );
+	}
+
+	/**
+	 * Whether wp_mail() arguments carry a header, such as the alert marker.
+	 *
+	 * @param array  $mail_data wp_mail() arguments.
+	 * @param string $name      Header name.
+	 * @return bool
+	 */
+	public static function has_header( array $mail_data, $name ) {
+		$headers = isset( $mail_data['headers'] ) ? $mail_data['headers'] : array();
+		if ( ! is_array( $headers ) ) {
+			$headers = preg_split( "/\r\n|\r|\n/", (string) $headers );
+		}
+		foreach ( $headers as $key => $value ) {
+			$line = is_string( $key ) ? $key . ':' : (string) $value;
+			if ( 0 === stripos( ltrim( $line ), $name . ':' ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Count entries by status since a time, and the most common errors.
+	 *
+	 * @param int $since Unix time.
+	 * @return array{sent: int, failed: int, errors: array<string, int>}
+	 */
+	public function stats_since( $since ) {
+		global $wpdb;
+		$this->maybe_install();
+
+		$from = gmdate( 'Y-m-d H:i:s', (int) $since );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.UnsupportedIdentifierPlaceholder -- Custom log table.
+		$rows   = $wpdb->get_results( $wpdb->prepare( 'SELECT status, COUNT(*) AS total FROM %i WHERE created_at >= %s GROUP BY status', $this->table(), $from ) );
+		$errors = $wpdb->get_results( $wpdb->prepare( 'SELECT error, COUNT(*) AS total FROM %i WHERE created_at >= %s AND status = %s GROUP BY error ORDER BY total DESC LIMIT 3', $this->table(), $from, self::STATUS_FAILED ) );
+		// phpcs:enable
+
+		$stats = array(
+			'sent'   => 0,
+			'failed' => 0,
+			'errors' => array(),
+		);
+		foreach ( (array) $rows as $row ) {
+			if ( isset( $stats[ $row->status ] ) ) {
+				$stats[ $row->status ] = (int) $row->total;
+			}
+		}
+		foreach ( (array) $errors as $row ) {
+			$stats['errors'][ (string) $row->error ] = (int) $row->total;
+		}
+		return $stats;
 	}
 
 	/**

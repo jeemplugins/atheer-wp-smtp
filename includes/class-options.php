@@ -128,6 +128,66 @@ class Options {
 			'group'   => 'log',
 		);
 
+		$fields['backup_mailer']       = array(
+			'type'    => 'select',
+			'default' => '',
+			'label'   => __( 'Backup mailer', 'atheer-smtp' ),
+			'choices' => array( '' => __( 'None', 'atheer-smtp' ) ) + $this->registry->choices(),
+			'help'    => __( 'Used straight away when the main mailer fails. Choose a different mailer from the main one, and fill in its settings below.', 'atheer-smtp' ),
+			'group'   => 'delivery',
+		);
+		$fields['retry_attempts']      = array(
+			'type'    => 'number',
+			'default' => 2,
+			'min'     => 0,
+			'max'     => 5,
+			'label'   => __( 'Retry failed emails', 'atheer-smtp' ),
+			'help'    => __( 'How many more times to try a failed email: after 5 minutes, 15 minutes, 1 hour, 3 hours and 6 hours. Use 0 for no retries. Needs the email log, with content saved.', 'atheer-smtp' ),
+			'group'   => 'delivery',
+		);
+		$fields['alert_email']         = array(
+			'type'        => 'emails',
+			'default'     => '',
+			'label'       => __( 'Email alerts to', 'atheer-smtp' ),
+			'placeholder' => 'you@example.com',
+			'help'        => __( 'Separate several addresses with commas. Sent through the backup mailer too, when there is one.', 'atheer-smtp' ),
+			'group'       => 'alerts',
+		);
+		$fields['alert_slack_webhook'] = array(
+			'type'    => 'secret',
+			'default' => '',
+			'label'   => __( 'Slack webhook URL', 'atheer-smtp' ),
+			'help'    => __( 'In Slack, create an app with an incoming webhook for the channel to post to.', 'atheer-smtp' ),
+			'group'   => 'alerts',
+		);
+		$fields['alert_teams_webhook'] = array(
+			'type'    => 'secret',
+			'default' => '',
+			'label'   => __( 'Microsoft Teams webhook URL', 'atheer-smtp' ),
+			'help'    => __( 'In Teams, use the Workflows app: "Post to a channel when a webhook request is received".', 'atheer-smtp' ),
+			'group'   => 'alerts',
+		);
+		$fields['alert_webhook']       = array(
+			'type'    => 'secret',
+			'default' => '',
+			'label'   => __( 'Other webhook URL', 'atheer-smtp' ),
+			'help'    => __( 'Receives a JSON POST for each failed email, for tools such as Zapier, Make or your own app.', 'atheer-smtp' ),
+			'group'   => 'alerts',
+		);
+		$fields['summary_enabled']     = array(
+			'type'    => 'checkbox',
+			'default' => false,
+			'label'   => __( 'Email a weekly summary of sent and failed emails', 'atheer-smtp' ),
+			'group'   => 'alerts',
+		);
+		$fields['summary_email']       = array(
+			'type'    => 'emails',
+			'default' => '',
+			'label'   => __( 'Send the summary to', 'atheer-smtp' ),
+			'help'    => __( 'Leave blank to use the site admin email.', 'atheer-smtp' ),
+			'group'   => 'alerts',
+		);
+
 		foreach ( $this->registry->all() as $provider ) {
 			foreach ( $provider->fields() as $key => $field ) {
 				$field['group'] = $provider->slug();
@@ -384,6 +444,9 @@ class Options {
 				return $number;
 			case 'select':
 				return array_key_exists( $value, $field['choices'] ) ? $value : $field['default'];
+			case 'emails':
+				$valid = array_filter( array_map( 'sanitize_email', explode( ',', $value ) ) );
+				return implode( ', ', array_unique( $valid ) );
 			case 'host':
 				// Host names and IP addresses only: letters, digits, dots, dashes, colons (IPv6), brackets.
 				return preg_replace( '/[^A-Za-z0-9.\-:\[\]]/', '', sanitize_text_field( $value ) );

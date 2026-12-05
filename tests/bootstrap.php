@@ -25,6 +25,9 @@ class WP_Stub {
 	public static $filters      = array();
 	public static $http         = array();
 	public static $http_response = null;
+	public static $actions      = array();
+	public static $scheduled    = array();
+	public static $transients   = array();
 
 	public static function reset() {
 		self::$options        = array();
@@ -34,6 +37,9 @@ class WP_Stub {
 		self::$filters        = array();
 		self::$http           = array();
 		self::$http_response  = null;
+		self::$actions        = array();
+		self::$scheduled      = array();
+		self::$transients     = array();
 	}
 }
 
@@ -126,4 +132,43 @@ function wp_remote_retrieve_body( $response ) {
 function wp_parse_args( $args, $defaults ) { return array_merge( $defaults, (array) $args ); }
 function current_time( $type, $gmt = 0 ) {
 	return gmdate( 'Y-m-d H:i:s' );
+}
+function do_action( $hook, ...$args ) {
+	WP_Stub::$actions[] = array( $hook, $args );
+}
+function wp_schedule_single_event( $timestamp, $hook, $args = array() ) {
+	WP_Stub::$scheduled[] = array( $timestamp, $hook, $args );
+	return true;
+}
+function get_transient( $key ) {
+	return isset( WP_Stub::$transients[ $key ] ) ? WP_Stub::$transients[ $key ] : false;
+}
+function set_transient( $key, $value, $ttl = 0 ) {
+	WP_Stub::$transients[ $key ] = $value;
+	return true;
+}
+function delete_option( $name ) {
+	unset( WP_Stub::$options[ $name ] );
+	return true;
+}
+function get_bloginfo( $show = '' ) {
+	return 'My Shop';
+}
+function wp_specialchars_decode( $text, $quote = ENT_NOQUOTES ) {
+	return htmlspecialchars_decode( $text, $quote );
+}
+function home_url( $path = '' ) {
+	return 'https://shop.example.com' . $path;
+}
+function admin_url( $path = '' ) {
+	return 'https://shop.example.com/wp-admin/' . $path;
+}
+function add_query_arg( $args, $url ) {
+	return $url . '?' . http_build_query( $args );
+}
+function _n( $single, $plural, $number, $domain = 'default' ) {
+	return 1 === (int) $number ? $single : $plural;
+}
+function wp_http_validate_url( $url ) {
+	return filter_var( $url, FILTER_VALIDATE_URL ) ? $url : false;
 }

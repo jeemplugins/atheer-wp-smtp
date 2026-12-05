@@ -41,7 +41,7 @@ class BridgeTest extends TestCase {
 		$mailer->Subject         = 'Hi';
 		$mailer->Body            = 'Body';
 		$mailer->Mailer          = PHPMailer_Bridge::API_MAILER;
-		$mailer->atheer_provider = $provider;
+		$mailer->atheer_providers = array( $provider );
 		return $mailer;
 	}
 
