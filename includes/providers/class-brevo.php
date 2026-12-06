@@ -134,4 +134,17 @@ class Brevo extends Api_Provider {
 		}
 		return $out;
 	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @param array $settings Settings.
+	 * @return array
+	 */
+	public function dns_hints( array $settings ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Same advice whatever the settings.
+		return array(
+			'spf'  => array( 'spf.brevo.com', 'spf.sendinblue.com' ),
+			'dkim' => array( 'brevo1', 'brevo2', 'mail' ),
+		);
+	}
 }

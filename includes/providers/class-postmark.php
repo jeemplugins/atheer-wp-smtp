@@ -147,4 +147,18 @@ class Postmark extends Api_Provider {
 	private function address_list( array $addresses ) {
 		return implode( ', ', array_map( array( Message::class, 'format_address' ), $addresses ) );
 	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @param array $settings Settings.
+	 * @return array
+	 */
+	public function dns_hints( array $settings ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Same advice whatever the settings.
+		return array(
+			// Postmark handles SPF through its own Return-Path domain, and its DKIM selectors are unique per account.
+			'spf'  => array(),
+			'dkim' => array(),
+		);
+	}
 }

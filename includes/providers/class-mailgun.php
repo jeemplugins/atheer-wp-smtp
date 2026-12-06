@@ -119,4 +119,20 @@ class Mailgun extends Api_Provider {
 		}
 		return $part . "\r\n\r\n" . $value . "\r\n";
 	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * Mailgun sends with its sending domain as the Return-Path, so SPF is checked there.
+	 *
+	 * @param array $settings Settings.
+	 * @return array
+	 */
+	public function dns_hints( array $settings ) {
+		return array(
+			'spf'        => array( 'mailgun.org' ),
+			'dkim'       => array( 'smtp', 'mx', 'k1', 'krs', 'pic', 'mailo' ),
+			'spf_domain' => isset( $settings['mailgun_domain'] ) ? (string) $settings['mailgun_domain'] : '',
+		);
+	}
 }

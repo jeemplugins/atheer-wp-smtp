@@ -23,6 +23,7 @@ WordPress sends email with PHP's mail() function by default, which many hosts bl
 * An email log with search, filters, a safe preview, one-click resend and automatic cleanup. Password reset and activation keys are hidden before anything is saved.
 * A backup mailer that takes over straight away when the main one fails, and automatic retries for failed emails.
 * Failure alerts by email, Slack, Microsoft Teams or any webhook, and an optional weekly summary email.
+* A domain check for SPF, DKIM, DMARC and MX records, with the exact record to add when something is missing.
 * Passwords and API keys are encrypted in the database, and can be kept in wp-config.php instead.
 * Multisite: one set of network settings for every site, with the option to let site admins choose their own.
 
@@ -81,6 +82,9 @@ Yes, through Other SMTP with an app password. Sign-in with your Google or Micros
 The error message says what the mail server answered. For SMTP, open "SMTP conversation" under the error for the full exchange. Common causes are a wrong password, the wrong port for the encryption type, or a host that blocks outgoing SMTP ports.
 
 == Changelog ==
+
+= Unreleased =
+* Domain check: SPF, DKIM, DMARC and MX, with provider-specific advice.
 
 = 0.2.0 =
 * Email log: search, filter by status, preview, resend, delete, automatic cleanup, and personal data export and erase.

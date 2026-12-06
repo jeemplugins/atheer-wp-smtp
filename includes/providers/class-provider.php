@@ -67,4 +67,16 @@ abstract class Provider {
 		}
 		return $missing;
 	}
+
+	/**
+	 * DNS advice for the domain check.
+	 *
+	 * @param array $settings Settings.
+	 * @return array{spf?: string[], dkim?: string[], spf_domain?: string} SPF includes the
+	 *               provider needs, DKIM selectors it uses, and the domain SPF applies to
+	 *               when it is not the From domain.
+	 */
+	public function dns_hints( array $settings ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Used by subclasses.
+		return array();
+	}
 }

@@ -156,4 +156,18 @@ class Amazon_Ses extends Api_Provider {
 		);
 		return array_combine( $ids, $ids );
 	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @param array $settings Settings.
+	 * @return array
+	 */
+	public function dns_hints( array $settings ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Same advice whatever the settings.
+		return array(
+			// SES Easy DKIM selectors are random, and SPF only matters with a custom MAIL FROM domain.
+			'spf'  => array(),
+			'dkim' => array(),
+		);
+	}
 }
