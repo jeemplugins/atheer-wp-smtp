@@ -1,6 +1,8 @@
 # Atheer SMTP
 
-A WordPress plugin that sends every `wp_mail()` email through SMTP or an email provider API (Brevo, SendGrid, Mailgun, Amazon SES, Postmark), with a setup wizard, test emails, encrypted credentials, `wp-config.php` constants and Multisite support.
+A WordPress plugin that sends every `wp_mail()` email through SMTP, Gmail or Microsoft 365 (OAuth sign-in), or an email provider API (Brevo, SendGrid, Mailgun, Amazon SES, Postmark). It has a setup wizard, test emails, an email log with resend, a backup mailer with retries, failure alerts, a domain check (SPF, DKIM, DMARC), encrypted credentials, `wp-config.php` constants and Multisite support.
+
+Setup steps for each provider are in the Installation section of [readme.txt](readme.txt).
 
 The WordPress.org readme is in [readme.txt](readme.txt).
 

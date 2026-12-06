@@ -540,9 +540,12 @@ class Logger {
 		if ( ! $ids ) {
 			return 0;
 		}
-		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnsupportedIdentifierPlaceholder -- Placeholders are built from the ID count.
-		return (int) $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE id IN ({$placeholders})", array_merge( array( $this->table() ), $ids ) ) );
+		$deleted = 0;
+		foreach ( array_unique( $ids ) as $id ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.UnsupportedIdentifierPlaceholder -- Custom log table; %i needs WordPress 6.2, our minimum.
+			$deleted += (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE id = %d', $this->table(), $id ) );
+		}
+		return $deleted;
 	}
 
 	/**

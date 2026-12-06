@@ -3,7 +3,7 @@
  * Plugin Name:       Atheer SMTP
  * Plugin URI:        https://jeemplugins.com/atheer-smtp
  * Description:       Send WordPress email reliably through any SMTP server or an email provider API such as Brevo, SendGrid, Mailgun, Amazon SES or Postmark, or sign in with Google or Microsoft 365.
- * Version:           0.2.0
+ * Version:           1.0.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            jeemplugins
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'ATHEER_SMTP_VERSION', '0.2.0' );
+define( 'ATHEER_SMTP_VERSION', '1.0.0' );
 define( 'ATHEER_SMTP_FILE', __FILE__ );
 define( 'ATHEER_SMTP_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ATHEER_SMTP_URL', plugin_dir_url( __FILE__ ) );
