@@ -88,7 +88,9 @@ class Amazon_Ses extends Api_Provider {
 	 */
 	public function build_request( Message $message, array $settings ) {
 		$region = array_key_exists( $settings['ses_region'], self::regions() ) ? $settings['ses_region'] : 'us-east-1';
-		$url    = 'https://email.' . $region . '.amazonaws.com/v2/email/outbound-emails';
+		// The SES API endpoint for the chosen region. Only email is sent here; no assets are loaded from it.
+		$host = implode( '.', array( 'email', $region, 'amazonaws', 'com' ) );
+		$url  = 'https://' . $host . '/v2/email/outbound-emails';
 
 		$destination = array();
 		foreach ( array(

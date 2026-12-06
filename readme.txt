@@ -79,6 +79,10 @@ On Multisite, network-activate the plugin and use Network Admin, Settings, Athee
 
 == Frequently Asked Questions ==
 
+= Where can I get help? =
+
+Use the support forum on WordPress.org, see https://jeemplugins.com/atheer-smtp, or email jassim.mohammad@jeemplugins.com.
+
 = Can I use Gmail or Microsoft 365? =
 
 Yes. Choose Gmail or Microsoft 365 in the setup wizard. You create an app in the Google Cloud Console or Microsoft Entra admin center, paste its client ID and secret, add the redirect URI the plugin shows, then press Connect and sign in. Other SMTP with an app password also works.

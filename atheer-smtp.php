@@ -1,16 +1,16 @@
 <?php
 /**
  * Plugin Name:       Atheer SMTP
- * Plugin URI:        https://github.com/jeemplugins/atheer-wp-smtp
- * Description:       Send WordPress email reliably through any SMTP server or an email provider API such as Brevo, SendGrid, Mailgun, Amazon SES or Postmark.
+ * Plugin URI:        https://jeemplugins.com/atheer-smtp
+ * Description:       Send WordPress email reliably through any SMTP server or an email provider API such as Brevo, SendGrid, Mailgun, Amazon SES or Postmark, or sign in with Google or Microsoft 365.
  * Version:           0.2.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
- * Author:            Jeem Plugins
+ * Author:            jeemplugins
+ * Author URI:        https://jeemplugins.com
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       atheer-smtp
- * Network:           false
  *
  * @package Atheer_SMTP
  */
