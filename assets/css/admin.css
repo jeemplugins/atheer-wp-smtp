@@ -80,3 +80,59 @@
 	border: 1px solid #dcdcde;
 	white-space: pre-wrap;
 }
+
+.atheer-smtp-badge {
+	display: inline-block;
+	padding: 1px 8px;
+	border-radius: 10px;
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.atheer-smtp-badge.is-sent {
+	background: #edfaef;
+	color: #00650f;
+}
+
+.atheer-smtp-badge.is-failed {
+	background: #fcf0f1;
+	color: #8a2424;
+}
+
+.atheer-smtp-error {
+	color: #8a2424;
+}
+
+.atheer-smtp-entry {
+	max-width: 960px;
+}
+
+.atheer-smtp-entry th {
+	width: 140px;
+}
+
+.atheer-smtp-entry code {
+	word-break: break-all;
+}
+
+.atheer-smtp-entry-actions {
+	display: flex;
+	gap: 8px;
+	margin: 16px 0;
+}
+
+.atheer-smtp-preview {
+	width: 100%;
+	max-width: 960px;
+	height: 600px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+}
+
+.atheer-smtp-preview-text {
+	max-width: 960px;
+	padding: 12px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	white-space: pre-wrap;
+}

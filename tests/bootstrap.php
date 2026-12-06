@@ -123,3 +123,7 @@ function wp_remote_retrieve_response_code( $response ) {
 function wp_remote_retrieve_body( $response ) {
 	return $response['body'];
 }
+function wp_parse_args( $args, $defaults ) { return array_merge( $defaults, (array) $args ); }
+function current_time( $type, $gmt = 0 ) {
+	return gmdate( 'Y-m-d H:i:s' );
+}

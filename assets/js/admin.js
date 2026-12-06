@@ -33,3 +33,19 @@
 	} );
 	update();
 }() );
+
+/**
+ * Ask before destructive links, such as emptying the log.
+ */
+( function () {
+	'use strict';
+
+	document.querySelectorAll( '.atheer-smtp-confirm' ).forEach( function ( link ) {
+		link.addEventListener( 'click', function ( event ) {
+			// eslint-disable-next-line no-alert
+			if ( ! window.confirm( link.getAttribute( 'data-confirm' ) ) ) {
+				event.preventDefault();
+			}
+		} );
+	} );
+}() );

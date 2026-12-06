@@ -20,6 +20,7 @@ WordPress sends email with PHP's mail() function by default, which many hosts bl
 * Any SMTP server, with TLS or SSL.
 * Email APIs: Brevo, SendGrid, Mailgun, Amazon SES and Postmark. APIs are faster than SMTP and give clearer error messages.
 * Test emails that show the exact error, and the SMTP conversation with passwords hidden.
+* An email log with search, filters, a safe preview, one-click resend and automatic cleanup. Password reset and activation keys are hidden before anything is saved.
 * Passwords and API keys are encrypted in the database, and can be kept in wp-config.php instead.
 * Multisite: one set of network settings for every site, with the option to let site admins choose their own.
 
@@ -50,6 +51,10 @@ When you choose an email API, this plugin sends each email (recipients, subject,
 
 With "Other SMTP", emails go to the SMTP server you enter.
 
+= Privacy =
+
+The email log is stored in your own database, one table per site, and is deleted after 30 days by default. You can stop saving email content, or switch the log off, under Settings. Log entries are included in WordPress's personal data export and erase tools.
+
 == Installation ==
 
 1. Install and activate the plugin.
@@ -69,6 +74,9 @@ Yes, through Other SMTP with an app password. Sign-in with your Google or Micros
 The error message says what the mail server answered. For SMTP, open "SMTP conversation" under the error for the full exchange. Common causes are a wrong password, the wrong port for the encryption type, or a host that blocks outgoing SMTP ports.
 
 == Changelog ==
+
+= Unreleased =
+* Email log: search, filter by status, preview, resend, delete, automatic cleanup, and personal data export and erase.
 
 = 0.1.0 =
 * First version: setup wizard, SMTP, Brevo, SendGrid, Mailgun, Amazon SES and Postmark, test emails, encrypted credentials, wp-config.php constants and Multisite support.

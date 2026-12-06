@@ -7,6 +7,7 @@
 
 namespace Atheer_SMTP\Admin;
 
+use Atheer_SMTP\Logger;
 use Atheer_SMTP\Mailer;
 use Atheer_SMTP\Options;
 use Atheer_SMTP\Providers\Registry;
@@ -49,17 +50,26 @@ class Admin {
 	private $fields;
 
 	/**
+	 * Email log tab.
+	 *
+	 * @var Log_Page
+	 */
+	private $log_page;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Options  $options  Settings.
 	 * @param Registry $registry Providers.
 	 * @param Mailer   $mailer   Mail routing.
+	 * @param Logger   $logger   Email log.
 	 */
-	public function __construct( Options $options, Registry $registry, Mailer $mailer ) {
+	public function __construct( Options $options, Registry $registry, Mailer $mailer, Logger $logger ) {
 		$this->options  = $options;
 		$this->registry = $registry;
 		$this->mailer   = $mailer;
 		$this->fields   = new Fields( $options );
+		$this->log_page = new Log_Page( $logger, $registry, $this );
 	}
 
 	/**
@@ -70,6 +80,7 @@ class Admin {
 		add_action( 'network_admin_menu', array( $this, 'add_network_menu' ) );
 		add_action( 'admin_post_atheer_smtp_save', array( $this, 'handle_save' ) );
 		add_action( 'admin_post_atheer_smtp_test', array( $this, 'handle_test' ) );
+		add_action( 'admin_post_atheer_smtp_log', array( $this->log_page, 'handle_action' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
 		add_action( 'admin_notices', array( $this, 'setup_notice' ) );
 		add_action( 'network_admin_notices', array( $this, 'setup_notice' ) );
@@ -81,16 +92,18 @@ class Admin {
 	 * Add Settings > Atheer SMTP on a site.
 	 */
 	public function add_site_menu() {
-		if ( ! $this->options->site_settings_editable() ) {
-			return;
-		}
-		add_options_page(
+		// The page stays available for the email log even when the network controls the settings.
+		$capability = $this->options->site_settings_editable() ? 'manage_options' : Log_Page::capability();
+		$hook       = add_options_page(
 			__( 'Atheer SMTP', 'atheer-smtp' ),
 			__( 'Atheer SMTP', 'atheer-smtp' ),
-			'manage_options',
+			$capability,
 			self::PAGE,
 			array( $this, 'render_page' )
 		);
+		if ( $hook ) {
+			add_action( 'load-' . $hook, array( $this->log_page, 'handle_bulk' ) );
+		}
 	}
 
 	/**
@@ -271,28 +284,43 @@ class Admin {
 	}
 
 	/**
+	 * Tabs the current user may open on this screen.
+	 *
+	 * @param string $scope Scope.
+	 * @return array<string, string> View slug => label.
+	 */
+	private function tabs( $scope ) {
+		$tabs = array();
+		if ( $this->can_edit( $scope ) ) {
+			$tabs['settings'] = __( 'Settings', 'atheer-smtp' );
+			$tabs['test']     = __( 'Send a test', 'atheer-smtp' );
+			$tabs['setup']    = __( 'Setup wizard', 'atheer-smtp' );
+		}
+		if ( Options::SCOPE_SITE === $scope && current_user_can( Log_Page::capability() ) ) {
+			$tabs['log'] = __( 'Email log', 'atheer-smtp' );
+		}
+		return $tabs;
+	}
+
+	/**
 	 * Print the plugin page.
 	 */
 	public function render_page() {
 		$scope = $this->screen_scope();
-		if ( ! $this->can_edit( $scope ) ) {
+		$tabs  = $this->tabs( $scope );
+		if ( ! $tabs ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to access this page.', 'atheer-smtp' ), 403 );
 		}
 
 		// Read-only navigation parameters; nothing is changed based on them.
-		$view = isset( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : 'settings'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( ! in_array( $view, array( 'settings', 'setup', 'test' ), true ) ) {
-			$view = 'settings';
+		$view = isset( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( ! isset( $tabs[ $view ] ) ) {
+			$view = (string) key( $tabs );
 		}
 
 		echo '<div class="wrap atheer-smtp">';
 		echo '<h1>' . esc_html__( 'Atheer SMTP', 'atheer-smtp' ) . '</h1>';
 
-		$tabs = array(
-			'settings' => __( 'Settings', 'atheer-smtp' ),
-			'test'     => __( 'Send a test', 'atheer-smtp' ),
-			'setup'    => __( 'Setup wizard', 'atheer-smtp' ),
-		);
 		echo '<nav class="nav-tab-wrapper">';
 		foreach ( $tabs as $slug => $label ) {
 			printf(
@@ -305,9 +333,13 @@ class Admin {
 		}
 		echo '</nav>';
 
-		$this->scope_notice( $scope );
+		if ( 'log' !== $view ) {
+			$this->scope_notice( $scope );
+		}
 
-		if ( 'setup' === $view ) {
+		if ( 'log' === $view ) {
+			$this->log_page->render();
+		} elseif ( 'setup' === $view ) {
 			( new Wizard( $this, $this->options, $this->registry, $this->fields ) )->render( $scope );
 		} elseif ( 'test' === $view ) {
 			$this->render_test( $scope );
@@ -376,7 +408,7 @@ class Admin {
 		$settings                    = $this->options->get_all( $scope );
 		$fields                      = $this->options->fields();
 		$fields['mailer']['choices'] = $this->mailer_choices( $scope );
-		$groups                      = array_merge( array( 'general' ), array_keys( $this->registry->all() ) );
+		$groups                      = array_merge( array( 'general', 'log' ), array_keys( $this->registry->all() ) );
 		if ( Options::SCOPE_NETWORK === $scope ) {
 			$groups[] = 'network';
 		}
@@ -412,6 +444,14 @@ class Admin {
 			}
 			echo '</tbody></table></div>';
 		}
+
+		echo '<h2>' . esc_html__( 'Email log', 'atheer-smtp' ) . '</h2><table class="form-table" role="presentation"><tbody>';
+		foreach ( $fields as $key => $field ) {
+			if ( 'log' === $field['group'] ) {
+				$this->fields->row( $key, $field, $settings, $scope );
+			}
+		}
+		echo '</tbody></table>';
 
 		if ( Options::SCOPE_NETWORK === $scope ) {
 			echo '<h2>' . esc_html__( 'Network', 'atheer-smtp' ) . '</h2><table class="form-table" role="presentation"><tbody>';

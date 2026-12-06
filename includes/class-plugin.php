@@ -46,6 +46,13 @@ final class Plugin {
 	public $mailer;
 
 	/**
+	 * Email log.
+	 *
+	 * @var Logger
+	 */
+	public $logger;
+
+	/**
 	 * Get (and on first call, start) the plugin.
 	 *
 	 * @return Plugin
@@ -66,9 +73,11 @@ final class Plugin {
 		$this->options  = new Options( new Crypto(), $this->registry );
 		$this->mailer   = new Mailer( $this->options, $this->registry );
 		$this->mailer->register();
+		$this->logger = new Logger( $this->options );
+		$this->logger->register();
 
 		if ( is_admin() ) {
-			( new Admin( $this->options, $this->registry, $this->mailer ) )->register();
+			( new Admin( $this->options, $this->registry, $this->mailer, $this->logger ) )->register();
 		}
 	}
 }
