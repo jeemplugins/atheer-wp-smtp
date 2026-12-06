@@ -19,6 +19,7 @@ WordPress sends email with PHP's mail() function by default, which many hosts bl
 * A three-step setup wizard: choose a mailer, enter its details, send a test email.
 * Any SMTP server, with TLS or SSL.
 * Email APIs: Brevo, SendGrid, Mailgun, Amazon SES and Postmark. APIs are faster than SMTP and give clearer error messages.
+* Sign in with Google (Gmail and Google Workspace) or Microsoft 365, with no password to store. You use your own app registration, so emails go straight from your site to Google or Microsoft.
 * Test emails that show the exact error, and the SMTP conversation with passwords hidden.
 * An email log with search, filters, a safe preview, one-click resend and automatic cleanup. Password reset and activation keys are hidden before anything is saved.
 * A backup mailer that takes over straight away when the main one fails, and automatic retries for failed emails.
@@ -38,7 +39,7 @@ define( 'ATHEER_SMTP_SMTP_ENCRYPTION', 'tls' );
 define( 'ATHEER_SMTP_SMTP_USERNAME', 'me@example.com' );
 define( 'ATHEER_SMTP_SMTP_PASSWORD', 'app-password' );`
 
-Mailer names: smtp, brevo, sendgrid, mailgun, ses, postmark.
+Mailer names: smtp, brevo, sendgrid, mailgun, ses, postmark, gmail, microsoft. For Gmail and Microsoft 365 you still connect the account on the settings screen once.
 
 To choose your own encryption key for saved secrets, define ATHEER_SMTP_ENCRYPTION_KEY. Otherwise the key comes from your site's security salts, so saved secrets must be entered again if those salts change.
 
@@ -51,6 +52,11 @@ When you choose an email API, this plugin sends each email (recipients, subject,
 * Mailgun: https://www.mailgun.com/ (terms: https://www.mailgun.com/legal/terms/, privacy: https://www.mailgun.com/legal/privacy-policy/)
 * Amazon SES: https://aws.amazon.com/ses/ (terms: https://aws.amazon.com/service-terms/, privacy: https://aws.amazon.com/privacy/)
 * Postmark: https://postmarkapp.com/ (terms: https://postmarkapp.com/terms-of-service, privacy: https://postmarkapp.com/privacy-policy)
+
+When you choose Gmail or Microsoft 365, this plugin sends you to Google or Microsoft to sign in when you press Connect, then exchanges the result for access tokens. After that it sends each email (recipients, subject, content and attachments) to that service's API, only when your site sends an email. Tokens are stored encrypted in your database.
+
+* Google (Gmail API and Google sign-in): https://developers.google.com/gmail/api (terms: https://developers.google.com/terms, privacy: https://policies.google.com/privacy)
+* Microsoft 365 (Microsoft Graph and Microsoft identity platform): https://learn.microsoft.com/graph/ (terms: https://www.microsoft.com/servicesagreement, privacy: https://privacy.microsoft.com/privacystatement)
 
 With "Other SMTP", emails go to the SMTP server you enter.
 
@@ -73,9 +79,13 @@ On Multisite, network-activate the plugin and use Network Admin, Settings, Athee
 
 == Frequently Asked Questions ==
 
+= Where can I get help? =
+
+Use the support forum on WordPress.org, see https://jeemplugins.com/atheer-smtp, or email jassim.mohammad@jeemplugins.com.
+
 = Can I use Gmail or Microsoft 365? =
 
-Yes, through Other SMTP with an app password. Sign-in with your Google or Microsoft account is planned.
+Yes. Choose Gmail or Microsoft 365 in the setup wizard. You create an app in the Google Cloud Console or Microsoft Entra admin center, paste its client ID and secret, add the redirect URI the plugin shows, then press Connect and sign in. Other SMTP with an app password also works.
 
 = The test email failed. What now? =
 
@@ -85,6 +95,7 @@ The error message says what the mail server answered. For SMTP, open "SMTP conve
 
 = Unreleased =
 * Domain check: SPF, DKIM, DMARC and MX, with provider-specific advice.
+* Gmail and Microsoft 365 mailers with OAuth sign-in (authorization code with PKCE).
 
 = 0.2.0 =
 * Email log: search, filter by status, preview, resend, delete, automatic cleanup, and personal data export and erase.

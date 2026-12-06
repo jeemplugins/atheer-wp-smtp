@@ -177,6 +177,21 @@ class Message {
 	}
 
 	/**
+	 * The raw MIME message with a Bcc header added, for APIs (Gmail,
+	 * Microsoft Graph) that read every recipient from the headers and then
+	 * remove the Bcc line before delivery.
+	 *
+	 * @return string
+	 */
+	public function raw_with_bcc() {
+		if ( ! $this->bcc ) {
+			return $this->raw;
+		}
+		$bcc = implode( ', ', array_map( array( self::class, 'format_address' ), $this->bcc ) );
+		return 'Bcc: ' . $bcc . "\r\n" . $this->raw;
+	}
+
+	/**
 	 * Format an address as "Name <email>" or just "email".
 	 *
 	 * @param array{email: string, name: string} $address Address.

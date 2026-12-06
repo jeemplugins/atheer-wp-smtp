@@ -416,36 +416,63 @@ class Logger {
 			)
 		);
 
-		$where  = array( '1=1' );
-		$params = array();
-
-		if ( in_array( $args['status'], array( self::STATUS_SENT, self::STATUS_FAILED ), true ) ) {
-			$where[]  = 'status = %s';
-			$params[] = $args['status'];
-		}
-		if ( '' !== $args['search'] ) {
-			$like     = '%' . $wpdb->esc_like( $args['search'] ) . '%';
-			$where[]  = '(subject LIKE %s OR recipients LIKE %s OR error LIKE %s)';
-			$params[] = $like;
-			$params[] = $like;
-			$params[] = $like;
-		}
+		$status = in_array( $args['status'], array( self::STATUS_SENT, self::STATUS_FAILED ), true ) ? $args['status'] : '';
+		$search = (string) $args['search'];
+		$like   = '%' . $wpdb->esc_like( $search ) . '%';
 
 		$orderby  = in_array( $args['orderby'], array( 'created_at', 'status', 'subject' ), true ) ? $args['orderby'] : 'created_at';
-		$order    = 'ASC' === strtoupper( $args['order'] ) ? 'ASC' : 'DESC';
 		$per_page = max( 1, min( 200, (int) $args['per_page'] ) );
 		$offset   = ( max( 1, (int) $args['page'] ) - 1 ) * $per_page;
-		$where    = implode( ' AND ', $where );
 
-		// $where holds only fixed SQL with placeholders; $orderby and $order are allow-listed above.
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.UnsupportedIdentifierPlaceholder, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
-		$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE {$where}", array_merge( array( $this->table() ), $params ) ) );
-		$items = $wpdb->get_results(
+		$table = $this->table();
+
+		// Empty status or search values switch their filter off, so the SQL itself never changes.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.UnsupportedIdentifierPlaceholder -- Our own table; %i needs WordPress 6.2, the minimum version.
+		$total = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT id, created_at, status, mailer, recipients, subject, error, attempts FROM %i WHERE {$where} ORDER BY {$orderby} {$order}, id {$order} LIMIT %d OFFSET %d",
-				array_merge( array( $this->table() ), $params, array( $per_page, $offset ) )
+				"SELECT COUNT(*) FROM %i WHERE ( %s = '' OR status = %s ) AND ( %s = '' OR subject LIKE %s OR recipients LIKE %s OR error LIKE %s )",
+				$table,
+				$status,
+				$status,
+				$search,
+				$like,
+				$like,
+				$like
 			)
 		);
+		if ( 'ASC' === strtoupper( $args['order'] ) ) {
+			$items = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT id, created_at, status, mailer, recipients, subject, error, attempts FROM %i WHERE ( %s = '' OR status = %s ) AND ( %s = '' OR subject LIKE %s OR recipients LIKE %s OR error LIKE %s ) ORDER BY %i ASC, id ASC LIMIT %d OFFSET %d",
+					$table,
+					$status,
+					$status,
+					$search,
+					$like,
+					$like,
+					$like,
+					$orderby,
+					$per_page,
+					$offset
+				)
+			);
+		} else {
+			$items = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT id, created_at, status, mailer, recipients, subject, error, attempts FROM %i WHERE ( %s = '' OR status = %s ) AND ( %s = '' OR subject LIKE %s OR recipients LIKE %s OR error LIKE %s ) ORDER BY %i DESC, id DESC LIMIT %d OFFSET %d",
+					$table,
+					$status,
+					$status,
+					$search,
+					$like,
+					$like,
+					$like,
+					$orderby,
+					$per_page,
+					$offset
+				)
+			);
+		}
 		// phpcs:enable
 
 		return array(

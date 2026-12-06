@@ -295,6 +295,9 @@ class Options {
 			}
 		}
 
+		// Tells OAuth providers where their tokens are kept. Never saved.
+		$settings['_scope'] = $scope;
+
 		return $settings;
 	}
 

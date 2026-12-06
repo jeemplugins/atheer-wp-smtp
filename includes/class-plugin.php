@@ -8,6 +8,7 @@
 namespace Atheer_SMTP;
 
 use Atheer_SMTP\Admin\Admin;
+use Atheer_SMTP\Providers\Oauth_Provider;
 use Atheer_SMTP\Providers\Registry;
 
 defined( 'ABSPATH' ) || exit;
@@ -53,6 +54,13 @@ final class Plugin {
 	public $logger;
 
 	/**
+	 * OAuth tokens.
+	 *
+	 * @var Token_Store
+	 */
+	public $tokens;
+
+	/**
 	 * Failure alerts.
 	 *
 	 * @var Alerts
@@ -76,9 +84,16 @@ final class Plugin {
 	 * Create services and register hooks.
 	 */
 	private function boot() {
+		$crypto         = new Crypto();
 		$this->registry = new Registry();
-		$this->options  = new Options( new Crypto(), $this->registry );
-		$this->mailer   = new Mailer( $this->options, $this->registry );
+		$this->options  = new Options( $crypto, $this->registry );
+		$this->tokens   = new Token_Store( $crypto );
+		foreach ( $this->registry->all() as $provider ) {
+			if ( $provider instanceof Oauth_Provider ) {
+				$provider->set_token_store( $this->tokens );
+			}
+		}
+		$this->mailer = new Mailer( $this->options, $this->registry );
 		$this->mailer->register();
 		$this->logger = new Logger( $this->options );
 		$this->logger->register();
