@@ -4,7 +4,7 @@ Tags: smtp, email, mail, wp_mail, deliverability
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.1.0
+Stable tag: 0.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,6 +21,8 @@ WordPress sends email with PHP's mail() function by default, which many hosts bl
 * Email APIs: Brevo, SendGrid, Mailgun, Amazon SES and Postmark. APIs are faster than SMTP and give clearer error messages.
 * Test emails that show the exact error, and the SMTP conversation with passwords hidden.
 * An email log with search, filters, a safe preview, one-click resend and automatic cleanup. Password reset and activation keys are hidden before anything is saved.
+* A backup mailer that takes over straight away when the main one fails, and automatic retries for failed emails.
+* Failure alerts by email, Slack, Microsoft Teams or any webhook, and an optional weekly summary email.
 * Passwords and API keys are encrypted in the database, and can be kept in wp-config.php instead.
 * Multisite: one set of network settings for every site, with the option to let site admins choose their own.
 
@@ -51,6 +53,11 @@ When you choose an email API, this plugin sends each email (recipients, subject,
 
 With "Other SMTP", emails go to the SMTP server you enter.
 
+When you add a Slack, Microsoft Teams or other webhook URL for alerts, a short message about each failed email (site name, subject, recipients and error) is sent to that URL. Nothing is sent until you add one.
+
+* Slack: https://slack.com/ (terms: https://slack.com/terms-of-service, privacy: https://slack.com/trust/privacy/privacy-policy)
+* Microsoft Teams: https://www.microsoft.com/microsoft-teams (terms: https://www.microsoft.com/servicesagreement, privacy: https://privacy.microsoft.com/privacystatement)
+
 = Privacy =
 
 The email log is stored in your own database, one table per site, and is deleted after 30 days by default. You can stop saving email content, or switch the log off, under Settings. Log entries are included in WordPress's personal data export and erase tools.
@@ -75,8 +82,11 @@ The error message says what the mail server answered. For SMTP, open "SMTP conve
 
 == Changelog ==
 
-= Unreleased =
+= 0.2.0 =
 * Email log: search, filter by status, preview, resend, delete, automatic cleanup, and personal data export and erase.
+* Backup mailer, used when the main mailer fails.
+* Automatic retries for failed emails.
+* Failure alerts by email, Slack, Microsoft Teams and webhook, and a weekly summary email.
 
 = 0.1.0 =
 * First version: setup wizard, SMTP, Brevo, SendGrid, Mailgun, Amazon SES and Postmark, test emails, encrypted credentials, wp-config.php constants and Multisite support.
