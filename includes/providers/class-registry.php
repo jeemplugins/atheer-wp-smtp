@@ -28,7 +28,7 @@ class Registry {
 	 */
 	public function all() {
 		if ( null === $this->providers ) {
-			$list = array( new Smtp(), new Brevo(), new Sendgrid(), new Mailgun(), new Amazon_Ses(), new Postmark() );
+			$list = array( new Smtp(), new Brevo(), new Sendgrid(), new Mailgun(), new Amazon_Ses(), new Postmark(), new Gmail(), new Microsoft() );
 
 			/**
 			 * Filters the list of available mailer providers.

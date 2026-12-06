@@ -8,6 +8,7 @@
 namespace Atheer_SMTP\Admin;
 
 use Atheer_SMTP\Options;
+use Atheer_SMTP\Providers\Oauth_Provider;
 use Atheer_SMTP\Providers\Registry;
 
 defined( 'ABSPATH' ) || exit;
@@ -172,9 +173,22 @@ class Wizard {
 		echo '<input type="hidden" name="atheer_smtp[_groups][]" value="general">';
 		echo '<input type="hidden" name="atheer_smtp[_groups][]" value="' . esc_attr( $mailer ) . '">';
 
-		echo '<h2>' . esc_html( $provider->label() ) . '</h2><table class="form-table" role="presentation"><tbody>';
+		echo '<h2>' . esc_html( $provider->label() ) . '</h2>';
+		if ( $provider instanceof Oauth_Provider ) {
+			echo '<p>' . esc_html(
+				sprintf(
+					/* translators: %s: name of the developer console. */
+					__( 'Create an app in the %s, add the redirect URI below, then paste its client ID and secret here. You connect your account in the next step.', 'atheer-smtp' ),
+					$provider->console_name()
+				)
+			) . '</p>';
+		}
+		echo '<table class="form-table" role="presentation"><tbody>';
 		foreach ( $provider->fields() as $key => $field ) {
 			$this->fields->row( $key, $field, $settings, $scope );
+		}
+		if ( $provider instanceof Oauth_Provider ) {
+			$this->admin->oauth()->redirect_row( $provider, $scope );
 		}
 		echo '</tbody></table>';
 
@@ -231,6 +245,13 @@ class Wizard {
 				),
 				esc_html__( 'Back to the details', 'atheer-smtp' )
 			);
+		}
+
+		if ( $provider instanceof Oauth_Provider && ! $provider->is_connected( $scope ) ) {
+			echo '<h2>' . esc_html__( 'Connect your account', 'atheer-smtp' ) . '</h2>';
+			echo '<table class="form-table" role="presentation"><tbody>';
+			$this->admin->oauth()->account_row( $provider, $scope, 'wizard' );
+			echo '</tbody></table>';
 		}
 
 		if ( $provider ) {
