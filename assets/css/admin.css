@@ -136,3 +136,39 @@
 	border: 1px solid #c3c4c7;
 	white-space: pre-wrap;
 }
+
+.atheer-smtp-dns {
+	max-width: 960px;
+}
+
+.atheer-smtp-dns-status {
+	width: 130px;
+}
+
+.atheer-smtp-dns pre {
+	margin: 4px 0 8px;
+	padding: 8px;
+	background: #f6f7f7;
+	white-space: pre-wrap;
+	word-break: break-all;
+}
+
+.atheer-smtp-badge.is-dns-pass {
+	background: #edfaef;
+	color: #00650f;
+}
+
+.atheer-smtp-badge.is-dns-warn {
+	background: #fcf9e8;
+	color: #6e4f00;
+}
+
+.atheer-smtp-badge.is-dns-fail {
+	background: #fcf0f1;
+	color: #8a2424;
+}
+
+.atheer-smtp-badge.is-dns-info {
+	background: #f0f6fc;
+	color: #0a4b78;
+}

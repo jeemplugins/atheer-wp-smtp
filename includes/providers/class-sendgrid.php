@@ -167,4 +167,17 @@ class Sendgrid extends Api_Provider {
 		}
 		return $out;
 	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @param array $settings Settings.
+	 * @return array
+	 */
+	public function dns_hints( array $settings ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Same advice whatever the settings.
+		return array(
+			'spf'  => array( 'sendgrid.net' ),
+			'dkim' => array( 's1', 's2' ),
+		);
+	}
 }

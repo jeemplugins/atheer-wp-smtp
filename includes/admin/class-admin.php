@@ -306,6 +306,7 @@ class Admin {
 			$tabs['settings'] = __( 'Settings', 'atheer-smtp' );
 			$tabs['test']     = __( 'Send a test', 'atheer-smtp' );
 			$tabs['setup']    = __( 'Setup wizard', 'atheer-smtp' );
+			$tabs['domain']   = __( 'Domain check', 'atheer-smtp' );
 		}
 		if ( Options::SCOPE_SITE === $scope && current_user_can( Log_Page::capability() ) ) {
 			$tabs['log'] = __( 'Email log', 'atheer-smtp' );
@@ -350,6 +351,8 @@ class Admin {
 
 		if ( 'log' === $view ) {
 			$this->log_page->render();
+		} elseif ( 'domain' === $view ) {
+			( new Domain_Page( $this->options, $this->registry, $this ) )->render( $scope );
 		} elseif ( 'setup' === $view ) {
 			( new Wizard( $this, $this->options, $this->registry, $this->fields ) )->render( $scope );
 		} elseif ( 'test' === $view ) {
