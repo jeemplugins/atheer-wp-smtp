@@ -182,7 +182,22 @@ class Log_Table extends \WP_List_Table {
 	 * Message when there are no entries.
 	 */
 	public function no_items() {
-		esc_html_e( 'No emails logged yet.', 'atheer-smtp' );
+		// Read-only filter values, used only to choose the message.
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended
+		$filtered = ! empty( $_GET['s'] ) || ! empty( $_GET['status'] );
+		// phpcs:enable
+		if ( $filtered ) {
+			esc_html_e( 'No emails match this filter.', 'atheer-smtp' );
+			return;
+		}
+		esc_html_e( 'No emails logged yet. Every email your site sends will appear here, with its status and any error.', 'atheer-smtp' );
+		if ( $this->admin->can_edit( Options::SCOPE_SITE ) ) {
+			printf(
+				' <a href="%1$s">%2$s</a>',
+				esc_url( $this->admin->page_url( Options::SCOPE_SITE, array( 'view' => 'test' ) ) ),
+				esc_html__( 'Send a test email', 'atheer-smtp' )
+			);
+		}
 	}
 
 	/**

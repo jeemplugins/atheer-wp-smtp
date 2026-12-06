@@ -308,7 +308,7 @@ class Log_Page {
 
 		echo '<div class="atheer-smtp-entry-actions">';
 		if ( null !== $entry->body ) {
-			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="atheer-smtp-busy-form" data-busy="' . esc_attr__( 'Sending…', 'atheer-smtp' ) . '">';
 			echo '<input type="hidden" name="action" value="atheer_smtp_log">';
 			echo '<input type="hidden" name="log_action" value="resend">';
 			echo '<input type="hidden" name="ids[]" value="' . esc_attr( (string) (int) $entry->id ) . '">';
@@ -316,7 +316,7 @@ class Log_Page {
 			submit_button( __( 'Resend this email', 'atheer-smtp' ), 'primary', 'submit', false );
 			echo '</form>';
 		}
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="atheer-smtp-confirm-form" data-confirm="' . esc_attr__( 'Delete this log entry? This cannot be undone.', 'atheer-smtp' ) . '">';
 		echo '<input type="hidden" name="action" value="atheer_smtp_log">';
 		echo '<input type="hidden" name="log_action" value="delete">';
 		echo '<input type="hidden" name="ids[]" value="' . esc_attr( (string) (int) $entry->id ) . '">';

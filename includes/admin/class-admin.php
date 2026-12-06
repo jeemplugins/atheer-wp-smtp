@@ -73,6 +73,20 @@ class Admin {
 	private $oauth;
 
 	/**
+	 * Email log, for the overview counts.
+	 *
+	 * @var Logger
+	 */
+	private $logger;
+
+	/**
+	 * Mailer status per scope, worked out once per request.
+	 *
+	 * @var array<string, array>
+	 */
+	private $status = array();
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Options  $options  Settings.
@@ -83,6 +97,7 @@ class Admin {
 	 */
 	public function __construct( Options $options, Registry $registry, Mailer $mailer, Logger $logger, Alerts $alerts ) {
 		$this->alerts   = $alerts;
+		$this->logger   = $logger;
 		$this->options  = $options;
 		$this->registry = $registry;
 		$this->mailer   = $mailer;
@@ -201,6 +216,16 @@ class Admin {
 		}
 		wp_enqueue_style( 'atheer-smtp-admin', ATHEER_SMTP_URL . 'assets/css/admin.css', array(), ATHEER_SMTP_VERSION );
 		wp_enqueue_script( 'atheer-smtp-admin', ATHEER_SMTP_URL . 'assets/js/admin.js', array(), ATHEER_SMTP_VERSION, true );
+		wp_localize_script(
+			'atheer-smtp-admin',
+			'atheerSmtpAdmin',
+			array(
+				'show'        => __( 'Show', 'atheer-smtp' ),
+				'hide'        => __( 'Hide', 'atheer-smtp' ),
+				'showLabel'   => __( 'Show what you typed', 'atheer-smtp' ),
+				'confirmBulk' => __( 'Delete the selected log entries? This cannot be undone.', 'atheer-smtp' ),
+			)
+		);
 	}
 
 	/**
@@ -324,11 +349,13 @@ class Admin {
 		if ( $this->can_edit( $scope ) ) {
 			$tabs['settings'] = __( 'Settings', 'atheer-smtp' );
 			$tabs['test']     = __( 'Send a test', 'atheer-smtp' );
-			$tabs['setup']    = __( 'Setup wizard', 'atheer-smtp' );
-			$tabs['domain']   = __( 'Domain check', 'atheer-smtp' );
 		}
 		if ( Options::SCOPE_SITE === $scope && current_user_can( Log_Page::capability() ) ) {
 			$tabs['log'] = __( 'Email log', 'atheer-smtp' );
+		}
+		if ( $this->can_edit( $scope ) ) {
+			$tabs['domain'] = __( 'Domain check', 'atheer-smtp' );
+			$tabs['setup']  = __( 'Setup wizard', 'atheer-smtp' );
 		}
 		return $tabs;
 	}
@@ -344,15 +371,17 @@ class Admin {
 		}
 
 		// Read-only navigation parameters; nothing is changed based on them.
-		$view = isset( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$view   = isset( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$status = $this->mailer_status( $scope );
 		if ( ! isset( $tabs[ $view ] ) ) {
-			$view = (string) key( $tabs );
+			// Until a mailer is chosen, the wizard is the most useful first screen.
+			$view = 'none' === $status['state'] && ! $status['inherited'] && isset( $tabs['setup'] ) ? 'setup' : (string) key( $tabs );
 		}
 
 		echo '<div class="wrap atheer-smtp">';
-		echo '<h1>' . esc_html__( 'Atheer SMTP', 'atheer-smtp' ) . '</h1>';
+		$this->header( $status );
 
-		echo '<nav class="nav-tab-wrapper">';
+		echo '<nav class="nav-tab-wrapper" aria-label="' . esc_attr__( 'Atheer SMTP sections', 'atheer-smtp' ) . '">';
 		foreach ( $tabs as $slug => $label ) {
 			printf(
 				'<a href="%1$s" class="nav-tab%2$s"%3$s>%4$s</a>',
@@ -382,6 +411,85 @@ class Admin {
 		}
 
 		echo '</div>';
+	}
+
+	/**
+	 * Where the current screen's email goes, and whether that is ready.
+	 *
+	 * @param string $scope Scope.
+	 * @return array{state: string, label: string, provider: \Atheer_SMTP\Providers\Provider|null, missing: string[], inherited: bool, settings: array}
+	 */
+	public function mailer_status( $scope ) {
+		if ( isset( $this->status[ $scope ] ) ) {
+			return $this->status[ $scope ];
+		}
+		$inherited = Options::SCOPE_SITE === $scope
+			&& $this->options->is_network_active()
+			&& Options::SCOPE_NETWORK === $this->options->active_scope();
+		$settings  = $this->options->get_all( $inherited ? Options::SCOPE_NETWORK : $scope );
+		$provider  = $this->registry->get( (string) $settings['mailer'] );
+		$missing   = $provider ? $provider->missing_fields( $settings ) : array();
+
+		if ( ! $provider ) {
+			$state = 'none';
+			$label = $inherited
+				? __( 'The network has not set up a mailer yet', 'atheer-smtp' )
+				: __( 'Not set up: emails go out through PHP mail()', 'atheer-smtp' );
+		} elseif ( $missing ) {
+			$state = 'incomplete';
+			$label = sprintf(
+				/* translators: %s: provider name. */
+				__( '%s: setup not finished', 'atheer-smtp' ),
+				$provider->label()
+			);
+		} else {
+			$state = 'ready';
+			$label = sprintf(
+				/* translators: %s: provider name. */
+				$inherited ? __( 'Using %s (network settings)', 'atheer-smtp' ) : __( 'Using %s', 'atheer-smtp' ),
+				$provider->label()
+			);
+		}
+
+		$this->status[ $scope ] = array(
+			'state'     => $state,
+			'label'     => $label,
+			'provider'  => $provider,
+			'missing'   => $missing,
+			'inherited' => $inherited,
+			'settings'  => $settings,
+		);
+		return $this->status[ $scope ];
+	}
+
+	/**
+	 * Page header: logo, name, version and mailer status.
+	 *
+	 * @param array $status Result of mailer_status().
+	 */
+	private function header( array $status ) {
+		echo '<div class="atheer-smtp-header">';
+		printf(
+			'<img class="atheer-smtp-header__logo" src="%s" width="40" height="40" alt="">',
+			esc_url( ATHEER_SMTP_URL . 'assets/images/logo-mark.svg' )
+		);
+		echo '<h1 class="atheer-smtp-header__title">' . esc_html__( 'Atheer SMTP', 'atheer-smtp' ) . '</h1>';
+		echo '<span class="atheer-smtp-header__version">' . esc_html(
+			sprintf(
+				/* translators: %s: plugin version number. */
+				__( 'Version %s', 'atheer-smtp' ),
+				ATHEER_SMTP_VERSION
+			)
+		) . '</span>';
+		printf(
+			'<span class="atheer-smtp-status is-%1$s"><span class="screen-reader-text">%2$s </span>%3$s</span>',
+			esc_attr( $status['state'] ),
+			esc_html__( 'Status:', 'atheer-smtp' ),
+			esc_html( $status['label'] )
+		);
+		echo '</div>';
+		// Notices from WordPress and other plugins are moved below this line.
+		echo '<hr class="wp-header-end">';
 	}
 
 	/**
@@ -436,7 +544,12 @@ class Admin {
 	private function render_settings( $scope ) {
 		// Read-only flag set by our own redirect after saving.
 		if ( isset( $_GET['updated'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Settings saved.', 'atheer-smtp' ) . '</p></div>';
+			printf(
+				'<div class="notice notice-success is-dismissible"><p>%1$s <a href="%2$s">%3$s</a></p></div>',
+				esc_html__( 'Settings saved.', 'atheer-smtp' ),
+				esc_url( $this->page_url( $scope, array( 'view' => 'test' ) ) ),
+				esc_html__( 'Send a test email to check them.', 'atheer-smtp' )
+			);
 		}
 
 		$settings                    = $this->options->get_all( $scope );
@@ -447,32 +560,46 @@ class Admin {
 			$groups[] = 'network';
 		}
 
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="atheer-smtp-form">';
+		$this->overview( $scope );
+
+		$sections = array(
+			'mailer'   => __( 'Mailer', 'atheer-smtp' ),
+			'details'  => __( 'Mailer details', 'atheer-smtp' ),
+			'sender'   => __( 'Sender', 'atheer-smtp' ),
+			'delivery' => __( 'Backup and retries', 'atheer-smtp' ),
+			'log'      => __( 'Email log', 'atheer-smtp' ),
+			'alerts'   => __( 'Failure alerts and weekly summary', 'atheer-smtp' ),
+		);
+		if ( Options::SCOPE_NETWORK === $scope ) {
+			$sections['network'] = __( 'Network', 'atheer-smtp' );
+		}
+
+		echo '<div class="atheer-smtp-settings">';
+		echo '<nav class="atheer-smtp-jump" aria-label="' . esc_attr__( 'Settings sections', 'atheer-smtp' ) . '"><ul>';
+		foreach ( $sections as $id => $title ) {
+			printf( '<li><a href="#atheer-smtp-section-%1$s">%2$s</a></li>', esc_attr( $id ), esc_html( $title ) );
+		}
+		echo '</ul></nav>';
+
+		printf(
+			'<form method="post" action="%1$s" class="atheer-smtp-form" data-unsaved="%2$s">',
+			esc_url( admin_url( 'admin-post.php' ) ),
+			esc_attr__( 'You have unsaved changes.', 'atheer-smtp' )
+		);
 		$this->form_hidden( 'atheer_smtp_save', $scope );
 		foreach ( $groups as $group ) {
 			echo '<input type="hidden" name="atheer_smtp[_groups][]" value="' . esc_attr( $group ) . '">';
 		}
 
-		echo '<h2>' . esc_html__( 'Mailer', 'atheer-smtp' ) . '</h2>';
+		$this->card_open( 'mailer', $sections['mailer'], __( 'The service that sends your site\'s email. Its settings appear below once you pick one.', 'atheer-smtp' ) );
 		$this->mailer_radios( $fields['mailer'], (string) $settings['mailer'] );
+		echo '</section>';
 
-		echo '<h2>' . esc_html__( 'Sender', 'atheer-smtp' ) . '</h2><table class="form-table" role="presentation"><tbody>';
-		foreach ( $fields as $key => $field ) {
-			if ( 'general' === $field['group'] && 'mailer' !== $key ) {
-				$this->fields->row( $key, $field, $settings, $scope );
-			}
-		}
-		echo '</tbody></table>';
-
+		$this->card_open( 'details', $sections['details'] );
+		echo '<p class="atheer-smtp-details-empty">' . esc_html__( 'Choose a mailer above to see its settings.', 'atheer-smtp' ) . '</p>';
 		foreach ( $this->registry->all() as $slug => $provider ) {
 			printf( '<div class="atheer-smtp-provider" data-mailer="%s">', esc_attr( $slug ) );
-			echo '<h2>' . esc_html(
-				sprintf(
-					/* translators: %s: provider name. */
-					__( '%s settings', 'atheer-smtp' ),
-					$provider->label()
-				)
-			) . '</h2><table class="form-table" role="presentation"><tbody>';
+			echo '<h3>' . esc_html( $provider->label() ) . '</h3><table class="form-table" role="presentation"><tbody>';
 			foreach ( $provider->fields() as $key => $field ) {
 				$this->fields->row( $key, $field, $settings, $scope );
 			}
@@ -481,24 +608,36 @@ class Admin {
 			}
 			echo '</tbody></table></div>';
 		}
+		echo '</section>';
 
-		$sections = array(
-			'delivery' => __( 'Backup and retries', 'atheer-smtp' ),
-			'log'      => __( 'Email log', 'atheer-smtp' ),
-			'alerts'   => __( 'Failure alerts and weekly summary', 'atheer-smtp' ),
+		$this->card_open( 'sender', $sections['sender'], __( 'Who your emails come from.', 'atheer-smtp' ) );
+		echo '<table class="form-table" role="presentation"><tbody>';
+		foreach ( $fields as $key => $field ) {
+			if ( 'general' === $field['group'] && 'mailer' !== $key ) {
+				$this->fields->row( $key, $field, $settings, $scope );
+			}
+		}
+		echo '</tbody></table></section>';
+
+		$intros = array(
+			'delivery' => __( 'What happens when the main mailer fails.', 'atheer-smtp' ),
+			'log'      => __( 'Keep a record of the emails your site sends.', 'atheer-smtp' ),
+			'alerts'   => __( 'Hear about failures before your users do.', 'atheer-smtp' ),
 		);
-		foreach ( $sections as $group => $title ) {
-			echo '<h2>' . esc_html( $title ) . '</h2><table class="form-table" role="presentation"><tbody>';
+		foreach ( $intros as $group => $intro ) {
+			$this->card_open( $group, $sections[ $group ], $intro );
+			echo '<table class="form-table" role="presentation"><tbody>';
 			foreach ( $fields as $key => $field ) {
 				if ( $group === $field['group'] ) {
 					$this->fields->row( $key, $field, $settings, $scope );
 				}
 			}
-			echo '</tbody></table>';
+			echo '</tbody></table></section>';
 		}
 
 		if ( Options::SCOPE_NETWORK === $scope ) {
-			echo '<h2>' . esc_html__( 'Network', 'atheer-smtp' ) . '</h2><table class="form-table" role="presentation"><tbody>';
+			$this->card_open( 'network', $sections['network'] );
+			echo '<table class="form-table" role="presentation"><tbody>';
 			$this->fields->row(
 				'allow_site_override',
 				array(
@@ -510,11 +649,96 @@ class Admin {
 				array( 'allow_site_override' => $this->options->sites_may_override() ),
 				$scope
 			);
-			echo '</tbody></table>';
+			echo '</tbody></table></section>';
 		}
 
-		submit_button();
-		echo '</form>';
+		echo '<div class="atheer-smtp-savebar">';
+		submit_button( __( 'Save changes', 'atheer-smtp' ), 'primary', 'submit', false );
+		echo ' <span class="atheer-smtp-savebar__note" aria-live="polite"></span>';
+		echo '</div>';
+		echo '</form></div>';
+	}
+
+	/**
+	 * Open a settings card. The caller closes the section.
+	 *
+	 * @param string $id    Section slug.
+	 * @param string $title Heading.
+	 * @param string $intro Optional one-line explanation.
+	 */
+	private function card_open( $id, $title, $intro = '' ) {
+		printf(
+			'<section class="atheer-smtp-card" id="atheer-smtp-section-%1$s" aria-labelledby="atheer-smtp-heading-%1$s"><h2 id="atheer-smtp-heading-%1$s">%2$s</h2>',
+			esc_attr( $id ),
+			esc_html( $title )
+		);
+		if ( '' !== $intro ) {
+			echo '<p class="atheer-smtp-card__intro">' . esc_html( $intro ) . '</p>';
+		}
+	}
+
+	/**
+	 * At-a-glance cards above the settings: mailer state, recent emails, next steps.
+	 *
+	 * @param string $scope Scope.
+	 */
+	private function overview( $scope ) {
+		$status = $this->mailer_status( $scope );
+
+		echo '<div class="atheer-smtp-overview">';
+
+		// Mailer.
+		echo '<div class="atheer-smtp-tile is-' . esc_attr( $status['state'] ) . '"><h2 class="atheer-smtp-tile__label">' . esc_html__( 'Mailer', 'atheer-smtp' ) . '</h2>';
+		echo '<p class="atheer-smtp-tile__value">' . esc_html( $status['provider'] ? $status['provider']->label() : __( 'PHP mail()', 'atheer-smtp' ) ) . '</p>';
+		if ( 'none' === $status['state'] && ! $status['inherited'] ) {
+			printf(
+				'<p><a class="button button-primary" href="%1$s">%2$s</a></p>',
+				esc_url( $this->page_url( $scope, array( 'view' => 'setup' ) ) ),
+				esc_html__( 'Run the setup wizard', 'atheer-smtp' )
+			);
+		} elseif ( 'incomplete' === $status['state'] ) {
+			echo '<p>' . esc_html(
+				sprintf(
+					/* translators: %s: comma-separated list of settings. */
+					__( 'Still missing: %s.', 'atheer-smtp' ),
+					implode( ', ', $status['missing'] )
+				)
+			) . '</p>';
+		} else {
+			echo '<p>' . esc_html( $status['inherited'] ? __( 'Set up by the network, ready to send.', 'atheer-smtp' ) : __( 'Set up and ready to send.', 'atheer-smtp' ) ) . '</p>';
+		}
+		echo '</div>';
+
+		// Recent emails, from this site's log.
+		if ( Options::SCOPE_SITE === $scope && current_user_can( Log_Page::capability() ) ) {
+			$stats = $this->logger->stats_since( time() - WEEK_IN_SECONDS );
+			echo '<div class="atheer-smtp-tile' . ( $stats['failed'] ? ' is-incomplete' : '' ) . '"><h2 class="atheer-smtp-tile__label">' . esc_html__( 'Last 7 days', 'atheer-smtp' ) . '</h2>';
+			echo '<p class="atheer-smtp-tile__value">' . esc_html(
+				sprintf(
+					/* translators: 1: number of sent emails, 2: number of failed emails. */
+					__( '%1$s sent, %2$s failed', 'atheer-smtp' ),
+					number_format_i18n( $stats['sent'] ),
+					number_format_i18n( $stats['failed'] )
+				)
+			) . '</p>';
+			printf(
+				'<p><a href="%1$s">%2$s</a></p>',
+				esc_url( $this->page_url( $scope, array( 'view' => 'log' ) + ( $stats['failed'] ? array( 'status' => 'failed' ) : array() ) ) ),
+				$stats['failed'] ? esc_html__( 'See the failed emails', 'atheer-smtp' ) : esc_html__( 'Open the email log', 'atheer-smtp' )
+			);
+			echo '</div>';
+		}
+
+		// Next steps.
+		echo '<div class="atheer-smtp-tile"><h2 class="atheer-smtp-tile__label">' . esc_html__( 'Check your setup', 'atheer-smtp' ) . '</h2><ul class="atheer-smtp-tile__links">';
+		printf( '<li><a href="%1$s">%2$s</a></li>', esc_url( $this->page_url( $scope, array( 'view' => 'test' ) ) ), esc_html__( 'Send a test email', 'atheer-smtp' ) );
+		printf( '<li><a href="%1$s">%2$s</a></li>', esc_url( $this->page_url( $scope, array( 'view' => 'domain' ) ) ), esc_html__( 'Check your domain\'s DNS records', 'atheer-smtp' ) );
+		if ( ! $this->alerts->channels( $status['settings'] ) ) {
+			printf( '<li><a href="%1$s">%2$s</a></li>', esc_url( '#atheer-smtp-section-alerts' ), esc_html__( 'Turn on failure alerts', 'atheer-smtp' ) );
+		}
+		echo '</ul></div>';
+
+		echo '</div>';
 	}
 
 	/**
@@ -556,6 +780,8 @@ class Admin {
 			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'No mailer is chosen yet, so the test will use PHP mail().', 'atheer-smtp' ) . '</p></div>';
 		}
 
+		echo '<h2>' . esc_html__( 'Send a test email', 'atheer-smtp' ) . '</h2>';
+		echo '<p>' . esc_html__( 'Sends a short email through your saved settings, so you can see that it arrives.', 'atheer-smtp' ) . '</p>';
 		$this->test_form( $scope, false );
 
 		echo '<hr><h2>' . esc_html__( 'Test your alerts', 'atheer-smtp' ) . '</h2>';
@@ -577,7 +803,7 @@ class Admin {
 				implode( ', ', $channels )
 			)
 		) . '</p>';
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="atheer-smtp-busy-form" data-busy="' . esc_attr__( 'Sending…', 'atheer-smtp' ) . '">';
 		$this->form_hidden( 'atheer_smtp_test_alert', $scope );
 		submit_button( __( 'Send test alert', 'atheer-smtp' ), 'secondary' );
 		echo '</form>';
@@ -645,7 +871,7 @@ class Admin {
 	 */
 	public function test_form( $scope, $wizard ) {
 		$user = wp_get_current_user();
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="atheer-smtp-busy-form" data-busy="' . esc_attr__( 'Sending…', 'atheer-smtp' ) . '">';
 		$this->form_hidden( 'atheer_smtp_test', $scope );
 		if ( $wizard ) {
 			echo '<input type="hidden" name="wizard" value="1">';
@@ -692,7 +918,12 @@ class Admin {
 				)
 			) . '</p></div>';
 		} else {
-			echo '<div class="notice notice-error inline"><p><strong>' . esc_html__( 'The test email was not sent.', 'atheer-smtp' ) . '</strong></p><p>' . esc_html( $result['error'] ) . '</p></div>';
+			echo '<div class="notice notice-error inline atheer-smtp-test-failed"><p><strong>' . esc_html__( 'The test email was not sent.', 'atheer-smtp' ) . '</strong></p><p>' . esc_html( $result['error'] ) . '</p>';
+			echo '<p>' . esc_html__( 'Things to check:', 'atheer-smtp' ) . '</p><ul>';
+			echo '<li>' . esc_html__( 'The username and password, or the API key, are correct, and the key is allowed to send email.', 'atheer-smtp' ) . '</li>';
+			echo '<li>' . esc_html__( 'The From email uses a domain or sender address you verified with your provider.', 'atheer-smtp' ) . '</li>';
+			echo '<li>' . esc_html__( 'For SMTP, the port matches the encryption: 587 with TLS, or 465 with SSL. Some hosts block these ports; your host can tell you.', 'atheer-smtp' ) . '</li>';
+			echo '</ul></div>';
 		}
 
 		if ( ! empty( $result['log'] ) ) {

@@ -120,6 +120,13 @@ Adds Gmail and Microsoft 365 sign-in and the domain check.
 
 == Changelog ==
 
+= Unreleased =
+* New look: Atheer SMTP logo, blue and cyan header with mailer status, and settings grouped into cards with section links and a save bar that stays in view.
+* Overview at the top of Settings: mailer state, emails sent and failed in the last 7 days, and next steps.
+* The setup wizard opens first until a mailer is chosen, and ends with suggested next steps.
+* Test, alert and resend buttons show progress and ignore double clicks. Failed tests list the usual causes.
+* Show/Hide button for secret fields, confirmation before deleting log entries, a warning before leaving with unsaved changes, and a summary line on the domain check.
+
 = 1.0.0 =
 * Gmail and Microsoft 365 mailers with OAuth sign-in (authorization code with PKCE). Tokens are encrypted and renewed automatically.
 * Domain check: SPF, DKIM, DMARC and MX, with provider-specific advice.
