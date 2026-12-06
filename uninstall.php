@@ -15,6 +15,7 @@ function atheer_smtp_uninstall_site() {
 
 	delete_option( 'atheer_smtp_settings' );
 	delete_option( 'atheer_smtp_db_version' );
+	delete_option( 'atheer_smtp_oauth' );
 	delete_option( 'atheer_smtp_alert_suppressed' );
 	delete_transient( 'atheer_smtp_alert_throttle' );
 	wp_clear_scheduled_hook( 'atheer_smtp_log_cleanup' );
@@ -28,6 +29,7 @@ function atheer_smtp_uninstall_site() {
 
 if ( is_multisite() ) {
 	delete_site_option( 'atheer_smtp_network_settings' );
+	delete_site_option( 'atheer_smtp_network_oauth' );
 
 	$atheer_smtp_site_ids = get_sites(
 		array(

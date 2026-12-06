@@ -11,6 +11,7 @@ use Atheer_SMTP\Alerts;
 use Atheer_SMTP\Logger;
 use Atheer_SMTP\Mailer;
 use Atheer_SMTP\Options;
+use Atheer_SMTP\Providers\Oauth_Provider;
 use Atheer_SMTP\Providers\Registry;
 
 defined( 'ABSPATH' ) || exit;
@@ -65,6 +66,13 @@ class Admin {
 	private $alerts;
 
 	/**
+	 * Google and Microsoft sign-in.
+	 *
+	 * @var Oauth_Controller
+	 */
+	private $oauth;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Options  $options  Settings.
@@ -80,6 +88,16 @@ class Admin {
 		$this->mailer   = $mailer;
 		$this->fields   = new Fields( $options );
 		$this->log_page = new Log_Page( $logger, $registry, $this );
+		$this->oauth    = new Oauth_Controller( $options, $registry, $this );
+	}
+
+	/**
+	 * Google and Microsoft sign-in controller.
+	 *
+	 * @return Oauth_Controller
+	 */
+	public function oauth() {
+		return $this->oauth;
 	}
 
 	/**
@@ -93,6 +111,7 @@ class Admin {
 		add_action( 'admin_post_atheer_smtp_log', array( $this->log_page, 'handle_action' ) );
 		add_action( 'admin_post_atheer_smtp_test_alert', array( $this, 'handle_test_alert' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
+		$this->oauth->register();
 		add_action( 'admin_notices', array( $this, 'setup_notice' ) );
 		add_action( 'network_admin_notices', array( $this, 'setup_notice' ) );
 		add_filter( 'plugin_action_links_' . ATHEER_SMTP_BASENAME, array( $this, 'action_links' ) );
@@ -149,7 +168,7 @@ class Admin {
 	 * @param string $scope Scope.
 	 * @return bool
 	 */
-	private function can_edit( $scope ) {
+	public function can_edit( $scope ) {
 		if ( Options::SCOPE_NETWORK === $scope ) {
 			return $this->options->is_network_active() && current_user_can( 'manage_network_options' );
 		}
@@ -347,6 +366,7 @@ class Admin {
 
 		if ( 'log' !== $view ) {
 			$this->scope_notice( $scope );
+			$this->oauth->notice();
 		}
 
 		if ( 'log' === $view ) {
@@ -455,6 +475,9 @@ class Admin {
 			) . '</h2><table class="form-table" role="presentation"><tbody>';
 			foreach ( $provider->fields() as $key => $field ) {
 				$this->fields->row( $key, $field, $settings, $scope );
+			}
+			if ( $provider instanceof Oauth_Provider ) {
+				$this->oauth->rows( $provider, $scope, 'settings' );
 			}
 			echo '</tbody></table></div>';
 		}
