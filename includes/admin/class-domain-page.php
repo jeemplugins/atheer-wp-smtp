@@ -75,7 +75,7 @@ class Domain_Page {
 
 		// Read-only parameters for the lookup; nothing is saved.
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended
-		$selector = isset( $_GET['selector'] ) ? sanitize_text_field( wp_unslash( $_GET['selector'] ) ) : '';
+		$selector = isset( $_GET['selector'] ) ? strtolower( (string) preg_replace( '/[^A-Za-z0-9._-]/', '', sanitize_text_field( wp_unslash( $_GET['selector'] ) ) ) ) : '';
 		$refresh  = isset( $_GET['refresh'] );
 		// phpcs:enable
 

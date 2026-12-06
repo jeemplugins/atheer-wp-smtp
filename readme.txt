@@ -4,11 +4,11 @@ Tags: smtp, email, mail, wp_mail, deliverability
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.2.0
+Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Send WordPress email reliably through any SMTP server, or through Brevo, SendGrid, Mailgun, Amazon SES or Postmark.
+Send WordPress email reliably through SMTP, Gmail, Microsoft 365, Brevo, SendGrid, Mailgun, Amazon SES or Postmark, with logs and alerts.
 
 == Description ==
 
@@ -71,11 +71,33 @@ The email log is stored in your own database, one table per site, and is deleted
 
 == Installation ==
 
-1. Install and activate the plugin.
+1. Install and activate the plugin. On Multisite, network-activate it to manage every site from Network Admin, Settings, Atheer SMTP, or activate it per site.
 2. Go to Settings, Atheer SMTP, and open the Setup wizard tab.
 3. Choose your mailer, enter its details and send yourself a test email.
+4. Open the Domain check tab and add any DNS records it says are missing, so inboxes trust your email.
 
-On Multisite, network-activate the plugin and use Network Admin, Settings, Atheer SMTP.
+= Other SMTP =
+
+Enter the host, port and encryption your provider gives you: usually port 587 with TLS, or 465 with SSL. Use an app password where your provider offers one.
+
+= Brevo, SendGrid, Mailgun, Postmark and Amazon SES =
+
+Create an API key in your provider's dashboard with permission to send email, and paste it into the wizard. The sender email address must be a verified sender or on a verified domain at that provider. For Mailgun, also enter your sending domain and region. For Amazon SES, create an IAM user with the ses:SendRawEmail permission and enter its access key, secret and region.
+
+= Gmail and Google Workspace =
+
+1. In the Google Cloud Console, create a project and enable the Gmail API.
+2. Under Google Auth Platform, set up the consent screen. Choose Internal for a Google Workspace account. For a personal Gmail account choose External, then publish the app (In production). Apps left in Testing lose access after 7 days.
+3. Under Clients, create an OAuth client of type Web application. Add the redirect URI shown in the wizard as an authorized redirect URI.
+4. Paste the client ID and secret into the wizard, save, then press the Connect button and allow access. An unverified app warning is normal for your own app: choose Advanced, then continue.
+
+= Microsoft 365 =
+
+1. In the Microsoft Entra admin center, open App registrations and choose New registration.
+2. Pick who may sign in (your organization only, or any organization). Add a redirect URI of type Web with the address shown in the wizard.
+3. Under Certificates and secrets, create a client secret and copy its Value (not its ID). Note when it expires and create a new one before then.
+4. Under API permissions, add the Microsoft Graph delegated permissions Mail.Send and offline_access.
+5. Paste the Application (client) ID and the secret into the wizard. If your app only allows your organization, enter your Directory (tenant) ID. Save, then press the Connect button and sign in with the mailbox that should send.
 
 == Frequently Asked Questions ==
 
@@ -91,11 +113,18 @@ Yes. Choose Gmail or Microsoft 365 in the setup wizard. You create an app in the
 
 The error message says what the mail server answered. For SMTP, open "SMTP conversation" under the error for the full exchange. Common causes are a wrong password, the wrong port for the encryption type, or a host that blocks outgoing SMTP ports.
 
+== Upgrade Notice ==
+
+= 1.0.0 =
+Adds Gmail and Microsoft 365 sign-in and the domain check.
+
 == Changelog ==
 
-= Unreleased =
+= 1.0.0 =
+* Gmail and Microsoft 365 mailers with OAuth sign-in (authorization code with PKCE). Tokens are encrypted and renewed automatically.
 * Domain check: SPF, DKIM, DMARC and MX, with provider-specific advice.
-* Gmail and Microsoft 365 mailers with OAuth sign-in (authorization code with PKCE).
+* Meets the WordPress.org Plugin Check rules.
+* Security hardening of the email log queries and admin inputs.
 
 = 0.2.0 =
 * Email log: search, filter by status, preview, resend, delete, automatic cleanup, and personal data export and erase.
