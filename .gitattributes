@@ -10,3 +10,6 @@
 /phpunit.xml.dist export-ignore
 /README.md export-ignore
 /CLAUDE.md export-ignore
+/.wordpress-org export-ignore
+/brand export-ignore
+/reviews export-ignore

@@ -98,17 +98,27 @@ class Wizard {
 			2 => __( 'Enter its details', 'atheer-smtp' ),
 			3 => __( 'Send a test email', 'atheer-smtp' ),
 		);
-		echo '<ol class="atheer-smtp-steps">';
+		echo '<ol class="atheer-smtp-steps" aria-label="' . esc_attr__( 'Setup progress', 'atheer-smtp' ) . '">';
 		foreach ( $labels as $number => $label ) {
 			$class = $number === $current ? 'is-current' : ( $number < $current ? 'is-done' : '' );
 			printf(
-				'<li class="%1$s"%2$s>%3$s</li>',
+				'<li class="%1$s"%2$s>%3$s%4$s</li>',
 				esc_attr( $class ),
 				$number === $current ? ' aria-current="step"' : '',
+				$number < $current ? '<span class="screen-reader-text">' . esc_html__( 'Done:', 'atheer-smtp' ) . ' </span>' : '',
 				esc_html( $label )
 			);
 		}
 		echo '</ol>';
+
+		echo '<h2 class="atheer-smtp-step-title">' . esc_html(
+			sprintf(
+				/* translators: 1: current step number, 2: step name. */
+				__( 'Step %1$d of 3: %2$s', 'atheer-smtp' ),
+				$current,
+				$labels[ $current ]
+			)
+		) . '</h2>';
 	}
 
 	/**
@@ -173,7 +183,7 @@ class Wizard {
 		echo '<input type="hidden" name="atheer_smtp[_groups][]" value="general">';
 		echo '<input type="hidden" name="atheer_smtp[_groups][]" value="' . esc_attr( $mailer ) . '">';
 
-		echo '<h2>' . esc_html( $provider->label() ) . '</h2>';
+		echo '<h3>' . esc_html( $provider->label() ) . '</h3>';
 		if ( $provider instanceof Oauth_Provider ) {
 			echo '<p>' . esc_html(
 				sprintf(
@@ -192,7 +202,7 @@ class Wizard {
 		}
 		echo '</tbody></table>';
 
-		echo '<h2>' . esc_html__( 'Sender', 'atheer-smtp' ) . '</h2><table class="form-table" role="presentation"><tbody>';
+		echo '<h3>' . esc_html__( 'Sender', 'atheer-smtp' ) . '</h3><table class="form-table" role="presentation"><tbody>';
 		foreach ( array( 'from_email', 'from_name', 'force_from_email' ) as $key ) {
 			$this->fields->row( $key, $fields[ $key ], $settings, $scope );
 		}
@@ -219,13 +229,31 @@ class Wizard {
 		$result   = $this->admin->test_result();
 
 		if ( true === $result ) {
-			echo '<h2>' . esc_html__( 'You are all set', 'atheer-smtp' ) . '</h2>';
-			echo '<p>' . esc_html__( 'Your site now sends email through the mailer you chose.', 'atheer-smtp' ) . '</p>';
+			echo '<div class="atheer-smtp-done">';
+			echo '<h3>' . esc_html__( 'You are all set', 'atheer-smtp' ) . '</h3>';
+			echo '<p>' . esc_html__( 'Your site now sends email through the mailer you chose. A few optional extras:', 'atheer-smtp' ) . '</p>';
+			echo '<ul class="atheer-smtp-next">';
+			$next    = array(
+				array( array( 'view' => 'domain' ), __( 'Check your domain', 'atheer-smtp' ), __( 'Make sure SPF, DKIM and DMARC are in place so emails land in the inbox.', 'atheer-smtp' ) ),
+				array( array(), __( 'Turn on failure alerts', 'atheer-smtp' ), __( 'Get an email, Slack or webhook message when sending fails.', 'atheer-smtp' ) ),
+				array( array(), __( 'Add a backup mailer', 'atheer-smtp' ), __( 'Send through a second service if the main one is down.', 'atheer-smtp' ) ),
+			);
+			$anchors = array( '', '#atheer-smtp-section-alerts', '#atheer-smtp-section-delivery' );
+			foreach ( $next as $i => $item ) {
+				printf(
+					'<li><a href="%1$s"><strong>%2$s</strong><span>%3$s</span></a></li>',
+					esc_url( $this->admin->page_url( $scope, $item[0] ) . $anchors[ $i ] ),
+					esc_html( $item[1] ),
+					esc_html( $item[2] )
+				);
+			}
+			echo '</ul>';
 			printf(
 				'<p><a class="button button-primary" href="%1$s">%2$s</a></p>',
 				esc_url( $this->admin->page_url( $scope ) ),
 				esc_html__( 'Go to settings', 'atheer-smtp' )
 			);
+			echo '</div>';
 			return;
 		}
 
@@ -248,7 +276,7 @@ class Wizard {
 		}
 
 		if ( $provider instanceof Oauth_Provider && ! $provider->is_connected( $scope ) ) {
-			echo '<h2>' . esc_html__( 'Connect your account', 'atheer-smtp' ) . '</h2>';
+			echo '<h3>' . esc_html__( 'Connect your account', 'atheer-smtp' ) . '</h3>';
 			echo '<table class="form-table" role="presentation"><tbody>';
 			$this->admin->oauth()->account_row( $provider, $scope, 'wizard' );
 			echo '</tbody></table>';

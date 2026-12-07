@@ -94,6 +94,33 @@ class Domain_Page {
 			)
 		) . '</p>';
 
+		$tally = array(
+			Domain_Checker::PASS => 0,
+			Domain_Checker::WARN => 0,
+			Domain_Checker::FAIL => 0,
+		);
+		foreach ( $results as $result ) {
+			if ( isset( $tally[ $result['status'] ] ) ) {
+				++$tally[ $result['status'] ];
+			}
+		}
+		if ( $tally[ Domain_Checker::FAIL ] ) {
+			$summary_class = 'error';
+		} elseif ( $tally[ Domain_Checker::WARN ] ) {
+			$summary_class = 'warning';
+		} else {
+			$summary_class = 'success';
+		}
+		echo '<div class="notice notice-' . esc_attr( $summary_class ) . ' inline atheer-smtp-dns-summary"><p>' . esc_html(
+			sprintf(
+				/* translators: 1: number of checks that passed, 2: number that need attention, 3: number with problems. */
+				__( 'OK: %1$d. Needs attention: %2$d. Problems: %3$d.', 'atheer-smtp' ),
+				$tally[ Domain_Checker::PASS ],
+				$tally[ Domain_Checker::WARN ],
+				$tally[ Domain_Checker::FAIL ]
+			)
+		) . ( 'success' === $summary_class ? ' ' . esc_html__( 'Your domain is set up well for sending.', 'atheer-smtp' ) : ' ' . esc_html__( 'Each row below says how to fix it.', 'atheer-smtp' ) ) . '</p></div>';
+
 		echo '<table class="widefat striped atheer-smtp-dns"><tbody>';
 		foreach ( $results as $result ) {
 			echo '<tr><td class="atheer-smtp-dns-status">' . wp_kses_post( self::badge( $result['status'] ) ) . '</td><td>';
